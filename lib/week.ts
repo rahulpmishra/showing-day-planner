@@ -1,0 +1,175 @@
+// Turns an Open-Meteo response into the week the app shows: days, rated slots and the ranking.
+// Pure: the same payload and "now" always give the same week.
+import { scoreSlot, type Rating, type SlotWeather } from "./scoring";
+import { SLOTS, findSlot, hasStarted, type Slot, type SlotId } from "./slots";
+import { addDays, dayLabel, formatClock, torontoParts } from "./time";
+
+type Series = (number | null)[];
+
+// The parts of Open-Meteo's response we ask for (timeformat=unixtime, so times are UTC seconds).
+export type OpenMeteoForecast = {
+  hourly: {
+    time: number[];
+    precipitation_probability: Series;
+    precipitation: Series;
+    snowfall: Series;
+    apparent_temperature: Series;
+    wind_gusts_10m: Series;
+    weather_code: Series;
+  };
+  daily: {
+    time: number[];
+    sunset: number[];
+    temperature_2m_max: Series;
+    temperature_2m_min: Series;
+    precipitation_probability_max: Series;
+    precipitation_sum: Series;
+    snowfall_sum: Series;
+    wind_gusts_10m_max: Series;
+  };
+};
+
+export type SlotView = Rating & { date: string; slot: SlotId; label: string; rank: number };
+
+export type DayView = {
+  date: string;
+  label: string;
+  early_look: boolean;
+  rank: number | null;
+  sunset: string | null;
+  high: number | null;
+  low: number | null;
+  precip_chance: number | null;
+  precip_mm: number | null;
+  snow_cm: number | null;
+  gust_max: number | null;
+  slots: SlotView[];
+};
+
+export type Week = { days: DayView[]; ranked: SlotView[]; best: SlotView[] };
+
+export const WEEK_DAYS = 7;
+export const EARLY_LOOK_FROM_DAY = 5; // days 5-7 are "early look"
+const BEST_COUNT = 3;
+
+type Parsed = { raw: OpenMeteoForecast; hourIndex: Map<string, number>; dayIndex: Map<string, number> };
+
+const hourKey = (date: string, hour: number) => `${date}T${hour}`;
+
+function parse(raw: OpenMeteoForecast): Parsed {
+  const hourIndex = new Map<string, number>();
+  raw.hourly.time.forEach((t, i) => {
+    const p = torontoParts(t * 1000);
+    if (!hourIndex.has(hourKey(p.date, p.hour))) hourIndex.set(hourKey(p.date, p.hour), i);
+  });
+  const dayIndex = new Map<string, number>();
+  // Daily rows start at local midnight with Open-Meteo's fixed offset; noon is safely inside the right day.
+  raw.daily.time.forEach((t, i) => dayIndex.set(torontoParts(t * 1000 + 12 * 3_600_000).date, i));
+  return { raw, hourIndex, dayIndex };
+}
+
+const nums = (xs: (number | null | undefined)[]) => xs.filter((x): x is number => typeof x === "number");
+const max = (xs: number[]) => (xs.length ? Math.max(...xs) : null);
+const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+const round = (x: number | null | undefined, digits = 0) =>
+  typeof x === "number" ? Math.round(x * 10 ** digits) / 10 ** digits || 0 : null;
+const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+// Reduce the hourly forecast to one slot's numbers.
+// Open-Meteo's rain, rain chance, snow and gusts at hour H cover the hour before H;
+// feels-like and weather code are values at H.
+function slotWeather(p: Parsed, date: string, slot: Slot): SlotWeather | null {
+  const h = p.raw.hourly;
+  const idx = (hours: number[]) => hours.map((hr) => p.hourIndex.get(hourKey(date, hr)));
+  const preceding = idx(range(slot.start + 1, slot.end));
+  const instant = idx(range(slot.start, slot.end - 1));
+  const touching = idx(range(slot.start, slot.end));
+  if ([...preceding, ...instant].some((i) => i === undefined)) return null;
+  const pick = (series: Series, at: (number | undefined)[]) => nums(at.map((i) => (i === undefined ? null : series[i])));
+
+  const feels = pick(h.apparent_temperature, instant);
+  const snowByHour = pick(h.snowfall, preceding);
+
+  let darkMinutes = 0;
+  let sunset: string | null = null;
+  const d = p.dayIndex.get(date);
+  if (d !== undefined && typeof p.raw.daily.sunset[d] === "number") {
+    const ms = p.raw.daily.sunset[d] * 1000;
+    const s = torontoParts(ms);
+    sunset = formatClock(ms);
+    const sunsetMin = s.hour * 60 + s.minute;
+    darkMinutes = Math.min(Math.max(slot.end * 60 - Math.max(slot.start * 60, sunsetMin), 0), (slot.end - slot.start) * 60);
+  }
+
+  return {
+    precipChance: max(pick(h.precipitation_probability, preceding)) ?? 0,
+    precipMm: sum(pick(h.precipitation, preceding)),
+    snowCm: sum(snowByHour),
+    maxSnowHourCm: max(snowByHour) ?? 0,
+    feelsMin: feels.length ? Math.min(...feels) : null,
+    feelsMax: feels.length ? Math.max(...feels) : null,
+    gustMax: max(pick(h.wind_gusts_10m, preceding)) ?? 0,
+    codes: pick(h.weather_code, touching),
+    darkMinutes,
+    sunset,
+  };
+}
+
+// Rate one slot (used when booking a showing and when re-checking it). Null if the forecast doesn't cover it.
+export function rateSlot(raw: OpenMeteoForecast, date: string, slotId: string): Rating | null {
+  const slot = findSlot(slotId);
+  if (!slot) return null;
+  const w = slotWeather(parse(raw), date, slot);
+  return w ? scoreSlot(w) : null;
+}
+
+// Best first: anything but Avoid, then higher score, then the sooner slot.
+function compareSlots(a: SlotView, b: SlotView): number {
+  const avoid = (s: SlotView) => (s.band === "Avoid" ? 1 : 0);
+  return avoid(a) - avoid(b) || b.score - a.score || `${a.date} ${a.slot}`.localeCompare(`${b.date} ${b.slot}`);
+}
+
+export function buildWeek(raw: OpenMeteoForecast, nowMs: number): Week {
+  const p = parse(raw);
+  const now = torontoParts(nowMs);
+  const dl = p.raw.daily;
+  const days: DayView[] = [];
+
+  for (let i = 0; i < WEEK_DAYS; i++) {
+    const date = addDays(now.date, i);
+    const d = p.dayIndex.get(date);
+    if (d === undefined) continue;
+    const slots: SlotView[] = [];
+    for (const slot of SLOTS) {
+      if (hasStarted(date, slot, now)) continue;
+      const w = slotWeather(p, date, slot);
+      if (w) slots.push({ date, slot: slot.id, label: slot.label, rank: 0, ...scoreSlot(w) });
+    }
+    days.push({
+      date,
+      label: dayLabel(date),
+      early_look: i + 1 >= EARLY_LOOK_FROM_DAY,
+      rank: null,
+      sunset: typeof dl.sunset[d] === "number" ? formatClock(dl.sunset[d] * 1000) : null,
+      high: round(dl.temperature_2m_max?.[d]),
+      low: round(dl.temperature_2m_min?.[d]),
+      precip_chance: round(dl.precipitation_probability_max?.[d]),
+      precip_mm: round(dl.precipitation_sum?.[d], 1),
+      snow_cm: round(dl.snowfall_sum?.[d], 1),
+      gust_max: round(dl.wind_gusts_10m_max?.[d]),
+      slots,
+    });
+  }
+
+  const ranked = days.flatMap((d) => d.slots).sort(compareSlots);
+  ranked.forEach((s, i) => (s.rank = i + 1));
+
+  // A day ranks by its best slot.
+  const dayOrder = days.filter((d) => d.slots.length).sort((a, b) => bestRank(a) - bestRank(b));
+  dayOrder.forEach((d, i) => (d.rank = i + 1));
+
+  return { days, ranked, best: ranked.filter((s) => s.band !== "Avoid").slice(0, BEST_COUNT) };
+}
+
+const bestRank = (d: DayView) => Math.min(...d.slots.map((s) => s.rank));
+

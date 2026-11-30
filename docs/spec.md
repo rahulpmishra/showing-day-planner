@@ -108,7 +108,8 @@ Example: "Dry, feels like 3°C, light wind".
   4. No row at all and the call fails: a plain message with a Retry button.
 - Scores are computed when the data is read, not stored in the cache. A change to a threshold shows up on the next page load.
 - How often the app calls Open-Meteo: at most once per city per hour, and only when someone looks, so at most 6 × 24 = 144 calls a day, plus 6 from the daily cron. The free limit is 10,000 a day per IP.
-- The request asks for: hourly `precipitation_probability, precipitation, snowfall, apparent_temperature, wind_gusts_10m, weather_code`; daily `sunrise, sunset`; `timezone=America/Toronto` (day boundaries only); `timeformat=unixtime`; `forecast_days=8` (one spare day, so the Toronto week is always covered).
+- The request asks for: hourly `precipitation_probability, precipitation, snowfall, apparent_temperature, wind_gusts_10m, weather_code`; daily `sunset, temperature_2m_max, temperature_2m_min, precipitation_probability_max, precipitation_sum, snowfall_sum, wind_gusts_10m_max` (the day card summary); `timezone=America/Toronto` (day boundaries only); `timeformat=unixtime`; `forecast_days=8` (one spare day, so the Toronto week is always covered).
+- Thresholds are applied to the rounded numbers the reason shows (feels-like to the degree, rain to 0.1 mm), so "feels like 0°C" is never penalised as below zero.
 
 **Down switch.** `?weather=down` on the page (or on `/api/forecast`) makes the server skip Open-Meteo for that request, as if it were down. It only reads the cache and never writes, so it is harmless on the live app. It exists to demonstrate the fallback. Blocking `/api/forecast` in the browser's dev tools shows the client-side error state. Blocking Open-Meteo in dev tools does nothing, because the browser never calls it.
 

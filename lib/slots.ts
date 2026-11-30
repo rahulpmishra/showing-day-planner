@@ -1,0 +1,26 @@
+// Showing slots, Toronto local time. Changing slot hours: edit this list
+// (and the slot check constraint in supabase/migrations).
+export const SLOTS = [
+  { id: "10-12", label: "10 AM–12 PM", start: 10, end: 12 },
+  { id: "12-14", label: "12–2 PM", start: 12, end: 14 },
+  { id: "14-16", label: "2–4 PM", start: 14, end: 16 },
+  { id: "16-18", label: "4–6 PM", start: 16, end: 18 },
+] as const;
+
+export type Slot = (typeof SLOTS)[number];
+export type SlotId = Slot["id"];
+export const SLOT_IDS = SLOTS.map((s) => s.id) as [SlotId, ...SlotId[]];
+
+export function findSlot(id: string | null | undefined): Slot | undefined {
+  return SLOTS.find((s) => s.id === id);
+}
+
+// Has this slot started, given Toronto's current date and time?
+export function hasStarted(date: string, slot: Slot, now: { date: string; hour: number }): boolean {
+  return date < now.date || (date === now.date && now.hour >= slot.start);
+}
+
+// Has this slot ended?
+export function hasEnded(date: string, slot: Slot, now: { date: string; hour: number }): boolean {
+  return date < now.date || (date === now.date && now.hour >= slot.end);
+}
