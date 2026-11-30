@@ -1,0 +1,69 @@
+# Showing Day Planner
+
+Pick a GTA city, see the next 7 days, and get the best times for a property showing. Save showings and get warned when one's forecast turns bad. Next.js on Vercel, Supabase Postgres, Open-Meteo, TypeScript, Vitest.
+
+`docs/spec.md` is the source of truth for behaviour. Read it before changing anything.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Local app on http://localhost:3000. Needs `.env.local` (names are in `.env.example`). |
+| `npm test` | Unit tests. No network, no database. |
+| `npm run test:integration` | Real route handlers against the Supabase project in `.env.local`. |
+| `npm run typecheck` | Generates Next's route types, then runs `tsc`. |
+| `BASE_URL=<url> node scripts/smoke.mjs` | Checks a running app against the spec. Saves one showing (agent `smoke-test`); `SMOKE_SAVE=0` skips that. |
+| `node scripts/check-secrets.mjs` | Secret scan of everything git could commit. Add `--history` to scan every commit. |
+
+## Where things live
+
+| Path | What |
+|---|---|
+| `docs/spec.md` | Cities, slots, scoring, cache, showings, API, screens |
+| `docs/decisions/` | Short records of why each main decision was made |
+| `docs/ai-log.md` | What the AI got wrong and what changed |
+| `app/page.tsx` | The one page: city picker, Plan and Showings tabs |
+| `app/api/forecast/route.ts` | `GET /api/forecast?city=` |
+| `app/api/showings/route.ts` | `GET` and `POST /api/showings` |
+| `app/api/cron/refresh/route.ts` | Daily cache refresh, scheduled in `vercel.json`. Also keeps the free database awake. |
+| `lib/cities.ts` | City ids, names and coordinates |
+| `lib/slots.ts` | Slot ids and hours, Toronto local time |
+| `lib/scoring.ts` | `THRESHOLDS`, the score, bands, hard stops and reason text. Pure, no I/O. |
+| `lib/` | Also the weather cache, Toronto time helpers, showings and validation |
+| `supabase/migrations/` | Tables, check constraints, grants |
+| `tests/` | Vitest, unit and integration |
+| `scripts/` | Smoke test, secret scanner, git pre-commit hook. Plain Node, no dependencies. |
+
+## Conventions
+
+- Behaviour and `docs/spec.md` change in the same commit. If they disagree, that is a bug.
+- Tests first. One slice per commit.
+- Scoring stays a pure function with every number in `THRESHOLDS`. The reason text comes from the same penalties as the score.
+- All dates and times are Toronto local time, computed with `Intl` and `America/Toronto`. Never use the server clock's zone (Vercel runs in UTC).
+- Only the server talks to Supabase and Open-Meteo. The browser calls the app's own `/api` routes.
+- `SUPABASE_SECRET_KEY` and `CRON_SECRET` are server only and never get a `NEXT_PUBLIC_` prefix. Don't read or print `.env.local`.
+- A schema change is a new migration file. Don't edit a migration that has been applied.
+- Tests never write fake weather into `weather_cache`: reviewers share that database. Test showings use the agent name `test-run`.
+- Stage files by path. No `git add -A` and no `git add .`. Commit messages are one line with no trailers.
+- Keep the code plain: few files, no clever types, a comment only where a decision needs explaining.
+- When the AI gets something wrong, add a row to `docs/ai-log.md` at the time.
+- Check the current docs for Next.js, Supabase, zod and Open-Meteo before relying on memory.
+
+## Common changes
+
+| Change | Files |
+|---|---|
+| Add a city | `lib/cities.ts`, a migration for the check constraints, the city table in the spec |
+| Change slot hours or add a slot | `lib/slots.ts`, a migration for the check constraint, the spec, `SLOTS` in `scripts/smoke.mjs` |
+| Change a scoring threshold | `THRESHOLDS` in `lib/scoring.ts`, its edge tests, the points table in the spec |
+| Add a weather factor | The Open-Meteo request parameters, `lib/scoring.ts` (penalty and reason), tests, the spec |
+| Change the cache lifetime | The freshness constant in the cache code, the spec's cache section and call count |
+| Add a field to a showing | A migration, the zod schema, the save form, the list shape, the spec |
+
+## Tooling in `.claude/`
+
+- `agents/spec-check.md` compares the code, tests and examples with the spec, rule by rule. Read-only.
+- `agents/security-review.md` checks secrets, keys staying on the server, the database lockdown, the public save route and what errors reveal. Read-only.
+- `commands/verify-live.md` is `/verify-live <url>`: runs the smoke test against a deployment and explains each failure.
+- `settings.json` holds one hook. Before any `git commit` it runs `scripts/check-secrets.mjs` over the working tree, and before any `git push` over the full history. A finding blocks the command.
+- For commits made outside Claude Code, `git config core.hooksPath scripts/git-hooks` turns on the same scan as a git pre-commit hook.
