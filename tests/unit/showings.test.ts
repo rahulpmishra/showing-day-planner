@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ForecastResult } from "@/lib/forecast";
-import { createShowing, listShowings, statusFor, type ShowingRow, type ShowingStore } from "@/lib/showings";
+import { createShowing, exampleShowing, listShowings, statusFor, type ShowingRow, type ShowingStore } from "@/lib/showings";
 import { makePayload, torontoToUtc } from "../helpers/payload";
 
 const NOW = torontoToUtc("2026-12-01", 11, 30); // Tue 11:30 AM in Toronto
@@ -88,6 +88,31 @@ describe("listShowings: no better time", () => {
     const allBad = forecast(makePayload({ start: "2026-12-01", base: { chance: 80 } }));
     const [s] = await listShowings({ store, forecastFor: async () => allBad, now: NOW });
     expect(s).toMatchObject({ status: "turned_bad", alternative: null });
+  });
+});
+
+describe("exampleShowing (the ?demo=turned-bad card)", () => {
+  it("takes the week's worst real time, assumes it was booked as Great, and runs the real turned-bad comparison", async () => {
+    const ex = await exampleShowing("toronto", { forecastFor: async () => rainyThursday, now: NOW });
+    expect(ex).toMatchObject({
+      example: true,
+      city: "toronto",
+      date: "2026-12-03",
+      slot: "12-14",
+      booked: { band: "Great" },
+      now: { score: 40, band: "Fair" },
+      status: "turned_bad",
+      alternative: { band: "Great" },
+    });
+  });
+
+  it("shows nothing when no time this week is Fair or worse (nothing honest to show)", async () => {
+    const fine = forecast(makePayload({ start: "2026-12-01", sunset: "18:30" }));
+    expect(await exampleShowing("toronto", { forecastFor: async () => fine, now: NOW })).toBeNull();
+  });
+
+  it("shows nothing without a forecast", async () => {
+    expect(await exampleShowing("toronto", { forecastFor: async () => null, now: NOW })).toBeNull();
   });
 });
 

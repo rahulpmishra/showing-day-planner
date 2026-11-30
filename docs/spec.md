@@ -136,6 +136,8 @@ At booking, the server scores the slot from the current forecast and stores the 
 
 If the current forecast can't be loaded, the list still shows, with the booked rating and "current forecast unavailable".
 
+**Example card (`?demo=turned-bad`).** A real "Turned bad" needs a forecast to get worse after booking, which nobody can arrange on demand, so a reviewer could otherwise never see the flag. With `?demo=turned-bad` on the page, the Showings tab adds one card first, for the chosen city. The card takes that city's worst real time this week (it must be Fair or worse) and assumes it was booked when it was rated Great. It then goes through the same comparison (`statusFor`) and better-time suggestion as real showings, and is drawn by the same card component. It is labelled on screen "Example, not a real showing", has a dashed frame, has no "Booked by", and is not counted in the "N showings have a worse forecast" notice. It is never stored. If no time this week is Fair or worse, there is nothing honest to show, so no card appears. `GET /api/showings?demo=turned-bad&city=toronto` returns it first, with `"example": true`.
+
 ## Protecting the public save route
 
 No login, so anyone can post. The guard:

@@ -100,7 +100,7 @@ export default function Planner() {
                 Showing saved. The whole team can see it here.
               </p>
             )}
-            <ShowingsView onPlan={() => setTab("plan")} />
+            <ShowingsView onPlan={() => setTab("plan")} city={city} />
           </>
         )}
       </main>

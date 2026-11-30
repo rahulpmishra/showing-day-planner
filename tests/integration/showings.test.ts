@@ -30,7 +30,7 @@ describe("POST /api/showings", () => {
     expect(saved.body.data).toMatchObject({ city: "milton", date: good.date, slot: "12-14", status: "ok" });
     expect(["Great", "Good", "Fair", "Poor", "Avoid"]).toContain(saved.body.data.booked.band);
 
-    const list = await (await GET()).json();
+    const list = await (await GET(new Request("http://localhost/api/showings"))).json();
     expect(list.data.some((s: { id: string }) => s.id === saved.body.data.id)).toBe(true);
   });
 

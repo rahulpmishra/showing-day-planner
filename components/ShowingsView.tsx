@@ -1,7 +1,7 @@
 "use client";
 // The Showings tab: every upcoming showing, rated then and now. Turned-bad ones come first.
 import { useEffect, useState } from "react";
-import { findCity } from "@/lib/cities";
+import { findCity, type CityId } from "@/lib/cities";
 import type { ShowingView } from "@/lib/showings";
 import { findSlot } from "@/lib/slots";
 import { dayLabel } from "@/lib/time";
@@ -12,14 +12,16 @@ type Load = { status: "loading" } | { status: "error"; message: string } | { sta
 
 const when = (date: string, slot: string) => `${dayLabel(date)}, ${findSlot(slot)?.label ?? slot}`;
 
-export default function ShowingsView({ onPlan }: { onPlan: () => void }) {
+export default function ShowingsView({ onPlan, city }: { onPlan: () => void; city: CityId | null }) {
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
     setLoad({ status: "loading" });
-    fetch("/api/showings", { signal: controller.signal })
+    // ?demo=turned-bad on the page adds a labelled example card for the chosen city.
+    const demo = new URLSearchParams(window.location.search).get("demo") === "turned-bad" && city ? `?demo=turned-bad&city=${city}` : "";
+    fetch(`/api/showings${demo}`, { signal: controller.signal })
       .then(async (res) => {
         const body = await res.json().catch(() => null);
         if (res.ok && Array.isArray(body?.data)) setLoad({ status: "ready", list: body.data });
@@ -29,7 +31,7 @@ export default function ShowingsView({ onPlan }: { onPlan: () => void }) {
         if (!controller.signal.aborted) setLoad({ status: "error", message: "We can't reach the planner. Check your connection and try again." });
       });
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, city]);
 
   if (load.status === "loading") {
     return (
@@ -53,7 +55,7 @@ export default function ShowingsView({ onPlan }: { onPlan: () => void }) {
     );
   }
 
-  const bad = load.list.filter((s) => s.status === "turned_bad").length;
+  const bad = load.list.filter((s) => s.status === "turned_bad" && !s.example).length;
   return (
     <div className="showings">
       <h2 className="section-title">Upcoming showings</h2>
@@ -64,12 +66,18 @@ export default function ShowingsView({ onPlan }: { onPlan: () => void }) {
       )}
       <ul className="showing-list">
         {load.list.map((s) => (
-          <li key={s.id} className={`showing status-${s.status}`}>
+          <li key={s.id} className={`showing status-${s.status}${s.example ? " example" : ""}`}>
+            {s.example && (
+              <p className="example-label">
+                <strong>Example, not a real showing.</strong> It shows what a warning looks like, using this week&rsquo;s
+                worst real time in {findCity(s.city)?.name} and assuming it was booked when it was rated Great.
+              </p>
+            )}
             <p className="showing-when">{when(s.date, s.slot)}</p>
             <p className="showing-where">
               {s.address}, {findCity(s.city)?.name ?? s.city}
             </p>
-            <p className="showing-who">Booked by {s.agent_name}</p>
+            {!s.example && <p className="showing-who">Booked by {s.agent_name}</p>}
             {s.status === "turned_bad" && <p className="flag">Turned bad since booking</p>}
             {s.status === "slightly_worse" && <p className="flag flag-mild">Slightly worse than when booked</p>}
             <dl className="then-now">

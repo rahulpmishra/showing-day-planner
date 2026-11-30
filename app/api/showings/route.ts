@@ -1,10 +1,18 @@
+import { findCity } from "@/lib/cities";
 import { apiError, guarded, json } from "@/lib/http";
-import { createShowing, discardStore, listShowings } from "@/lib/showings";
+import { createShowing, discardStore, exampleShowing, listShowings } from "@/lib/showings";
 import { parseShowing } from "@/lib/validation";
 
 // GET /api/showings: upcoming showings for every city, turned-bad ones first.
-export function GET() {
-  return guarded("GET /api/showings", async () => json({ data: await listShowings() }));
+// ?demo=turned-bad&city=toronto adds a labelled example card first (see exampleShowing).
+export function GET(request: Request) {
+  return guarded("GET /api/showings", async () => {
+    const params = new URL(request.url).searchParams;
+    const city = findCity(params.get("city"));
+    const example = params.get("demo") === "turned-bad" && city ? await exampleShowing(city.id) : null;
+    const list = await listShowings();
+    return json({ data: example ? [example, ...list] : list });
+  });
 }
 
 // POST /api/showings: save a showing and the slot's rating at booking time.

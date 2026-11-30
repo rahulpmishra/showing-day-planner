@@ -617,3 +617,16 @@ button.slot:hover {
   font-weight: 700;
   font-size: 0.95rem;
 }
+
+/* the ?demo=turned-bad card: dashed frame and a label, so it can't be mistaken for a real booking */
+.showing.example {
+  border-style: dashed;
+}
+
+.example-label {
+  background: var(--paper);
+  border-radius: var(--radius-control);
+  padding: 0.5rem 0.65rem;
+  margin-bottom: 0.4rem;
+  font-size: 0.92rem;
+}

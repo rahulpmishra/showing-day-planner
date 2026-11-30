@@ -31,6 +31,7 @@ export type ShowingView = Omit<ShowingRow, "booked_score" | "booked_band" | "boo
   now: Summary | null;
   status: Status;
   alternative: (Summary & { date: string; slot: SlotId }) | null;
+  example?: true; // the ?demo=turned-bad card: never stored, labelled on screen
 };
 
 export type ShowingStore = {
@@ -66,6 +67,30 @@ function toView(row: ShowingRow, forecast: ForecastResult | null, week: Week | n
     status,
     alternative: better ? { date: better.date, slot: better.slot, ...summary(better) } : null,
   };
+}
+
+// The ?demo=turned-bad card. A real "turned bad" needs a forecast to worsen after booking, which can't be
+// arranged on demand. So: take this week's worst real time in the city (Fair or worse), assume it was booked
+// when it was rated Great, and run it through the same toView/statusFor as real showings. Never stored.
+export async function exampleShowing(city: CityId, { forecastFor = (c) => getForecast(c), now = Date.now() }: Deps = {}) {
+  const forecast = await forecastFor(city);
+  if (!forecast) return null;
+  const week = buildWeek(forecast.payload, now);
+  const worst = week.ranked.at(-1);
+  if (!worst || BAND_ORDER.indexOf(worst.band) < BAD_FROM) return null; // nothing bad this week: nothing honest to show
+  const row: ShowingRow = {
+    id: "example",
+    city,
+    address: "Example only, not a real showing",
+    date: worst.date,
+    slot: worst.slot,
+    agent_name: "Example",
+    booked_score: 100,
+    booked_band: "Great",
+    booked_reason: "Assumed for this example: rated Great when it was booked",
+    created_at: new Date(now).toISOString(),
+  };
+  return { ...toView(row, forecast, week), example: true as const };
 }
 
 export async function listShowings({ store = supabaseShowings, forecastFor = (c) => getForecast(c), now = Date.now() }: Deps = {}) {
