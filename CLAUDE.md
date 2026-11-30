@@ -13,7 +13,7 @@ Pick a GTA city, see the next 7 days, and get the best times for a property show
 | `npm run test:integration` | Real route handlers against the Supabase project in `.env.local`. |
 | `npm run typecheck` | Generates Next's route types, then runs `tsc`. |
 | `BASE_URL=<url> node scripts/smoke.mjs` | Checks a running app against the spec. Saves one showing (agent `smoke-test`); `SMOKE_SAVE=0` skips that. |
-| `BASE_URL=<url> node scripts/check-browser.mjs` | Browser checks in Edge (`BROWSER=chrome` for Chrome): one save per tap, a rejected save keeps the address, the app works with site storage blocked, and a tab back after 10 minutes reloads. Answers the save itself, so nothing is stored. |
+| `BASE_URL=<url> node scripts/check-browser.mjs` | Browser checks in Edge (`BROWSER=chrome` for Chrome): one save per tap, a rejected save keeps the address, the app works with site storage blocked, the city and agent name are remembered, and a tab back after 10 minutes reloads (not over an open form). Answers the save itself and refuses any other write, so nothing is stored. |
 | `node scripts/check-secrets.mjs` | Secret scan of everything git could commit. Add `--history` to scan every commit. |
 
 ## Where things live

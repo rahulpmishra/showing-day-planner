@@ -130,7 +130,7 @@ expectError("yesterday -> 422", await call("POST", "/api/showings", { body: { ..
 
 const trap = `${Date.now()} Honeypot Rd (automated check)`;
 r = await call("POST", "/api/showings", { body: { ...good, address: trap, website: "http://spam.example" } });
-check("honeypot -> looks like success", r.status >= 200 && r.status < 300, `got ${r.status}`);
+check("honeypot -> 201 like a real save", r.status === 201, `got ${r.status}`);
 
 // --- showings: save and list
 let saved = null;

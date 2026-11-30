@@ -14,6 +14,7 @@ const PATTERNS = [
   ["Supabase legacy JWT key", /eyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,}/],
   ["Postgres URL with a password", /postgres(ql)?:\/\/[^\s:@/]+:[^\s@/[<{$]{6,}@/],
   ["Private key", /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
+  ["Supabase project URL", /[a-z0-9]{20}\.supabase\.co/],
 ];
 
 // The real values from the local env files, so secrets with no recognisable shape
@@ -23,7 +24,7 @@ for (const file of [".env.local", ".env"]) {
   if (!existsSync(file)) continue;
   for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
     const m = line.match(/^\s*(?:export\s+)?([A-Z0-9_]+)\s*=\s*(.*)$/);
-    if (!m || !/SECRET|PASSWORD|KEY|TOKEN/.test(m[1])) continue;
+    if (!m || !/SECRET|PASSWORD|KEY|TOKEN|URL|REF/.test(m[1])) continue;
     const value = m[2].trim().replace(/^(['"])(.*)\1$/, "$2");
     if (value.length >= 8) LOCAL_SECRETS.push([`the value of ${m[1]}`, value]);
   }

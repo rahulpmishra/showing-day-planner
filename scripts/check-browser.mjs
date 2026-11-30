@@ -15,7 +15,17 @@ function check(name, ok, detail = "") {
 }
 
 const browser = await chromium.launch({ channel: process.env.BROWSER ?? "msedge" });
-const newPage = () => browser.newPage({ viewport: { width: 390, height: 844 } });
+// Every page refuses any request that could change data (anything but GET and HEAD), unless a check below
+// answers it itself. So a save the script fails to intercept can never reach the real database.
+async function newPage() {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await page.route("**/*", (route) => {
+    const method = route.request().method();
+    if (method === "GET" || method === "HEAD") return route.continue();
+    return route.abort();
+  });
+  return page;
+}
 
 // Pretend the tab went to the background and came back 11 minutes later.
 async function leaveAndComeBack(page) {
@@ -122,6 +132,41 @@ async function leaveAndComeBack(page) {
   const listsBefore = lists;
   await leaveAndComeBack(page);
   check("Showings tab reloads the list when the tab comes back", lists === listsBefore + 1, `${lists - listsBefore} new requests`);
+  await page.close();
+}
+
+// --- 4. The phone remembers the city and the agent name, and an open save form is never reloaded away.
+{
+  const page = await newPage();
+  let forecasts = 0;
+  page.on("request", (r) => {
+    if (r.url().includes("/api/forecast")) forecasts++;
+  });
+  await page.route("**/api/showings", (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ data: {} }) }); // a pretend save
+  });
+  await page.goto(`${base}/`);
+  await page.getByRole("button", { name: "Mississauga" }).click();
+  await page.locator("button.slot").first().click();
+  await page.getByLabel("Property address").fill(ADDRESS);
+  await page.getByLabel("Your name").fill("Remembered Agent");
+  await page.getByRole("button", { name: "Save showing" }).click();
+  await page.getByText("Showing saved").waitFor({ timeout: 10_000 });
+
+  await page.reload();
+  await page.getByRole("button", { name: "Mississauga", pressed: true }).waitFor({ timeout: 15_000 }).catch(() => {});
+  const city = await page.getByRole("button", { name: "Mississauga", pressed: true }).count();
+  check("the last city is remembered after a reload", city === 1);
+  await page.locator("button.slot").first().click();
+  const agent = await page.getByLabel("Your name").inputValue();
+  check("the agent name is filled in from the last save", agent === "Remembered Agent", `name box holds "${agent}"`);
+
+  await page.getByLabel("Property address").fill(ADDRESS);
+  const before = forecasts;
+  await leaveAndComeBack(page);
+  const stillOpen = await page.getByLabel("Property address").inputValue();
+  check("coming back to an open save form doesn't reload or lose it", forecasts === before && stillOpen === ADDRESS, `${forecasts - before} new requests, address "${stillOpen}"`);
   await page.close();
 }
 
