@@ -25,7 +25,7 @@ export const THRESHOLDS = {
     { minutes: 1, points: 10 },
   ],
   bands: [
-    { from: 80, band: "Great" },
+    { from: 90, band: "Great" }, // at most one minor (-10) issue
     { from: 60, band: "Good" },
     { from: 40, band: "Fair" },
     { from: 0, band: "Poor" },

@@ -71,7 +71,7 @@ The score is deterministic: a pure function in `lib/scoring.ts`, no AI. Every nu
 
 The score never goes below 0.
 
-**Bands.** Great 80 and up, Good 60–79, Fair 40–59, Poor below 40.
+**Bands.** Great 90 and up, Good 60–89, Fair 40–59, Poor below 40. Great means at most one minor issue (one −10: a cold feels-like, 40–59 km/h gusts, partly dark, or 1 mm of rain). Two minor issues (80), any snow or heat above 30°C (85), or an uncertain rain chance (75) is Good at best.
 
 **Hard stops.** The slot is **Avoid**, whatever its score, if any of these appear:
 - freezing drizzle or freezing rain (WMO codes 56, 57, 66, 67),

@@ -19,6 +19,12 @@ describe("scoreSlot: points", () => {
     expect(slot({ precipChance }).score).toBe(score);
   });
 
+  it("Great allows at most one minor issue: one is Great, two are Good", () => {
+    expect(slot({ gustMax: 50 })).toMatchObject({ score: 90, band: "Great" });
+    expect(slot({ gustMax: 50, feelsMin: -1 })).toMatchObject({ score: 80, band: "Good" });
+    expect(slot({ snowCm: 0.2, maxSnowHourCm: 0.2 })).toMatchObject({ score: 85, band: "Good" }); // snow is not minor
+  });
+
   it("an uncertain rain chance (30-49%) can't be Great, even with everything else perfect", () => {
     expect(slot({ precipChance: 44 })).toMatchObject({ score: 75, band: "Good" });
   });
@@ -106,7 +112,7 @@ describe("scoreSlot: points", () => {
 });
 
 describe("scoreSlot: bands and hard stops", () => {
-  it.each([[100, "Great"], [80, "Great"], [79, "Good"], [60, "Good"], [59, "Fair"], [40, "Fair"], [39, "Poor"], [0, "Poor"]])(
+  it.each([[100, "Great"], [90, "Great"], [89, "Good"], [80, "Good"], [60, "Good"], [59, "Fair"], [40, "Fair"], [39, "Poor"], [0, "Poor"]])(
     "score %i is %s", (score, band) => expect(bandFor(score)).toBe(band),
   );
 
