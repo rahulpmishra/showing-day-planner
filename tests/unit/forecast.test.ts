@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { FRESH_FOR_MS, getForecast, type CacheRow, type CacheStore } from "@/lib/forecast";
+import { FRESH_FOR_MS, getForecast, refreshCity, type CacheRow, type CacheStore } from "@/lib/forecast";
 import type { OpenMeteoForecast } from "@/lib/week";
 import { makePayload } from "../helpers/payload";
 
@@ -94,6 +94,20 @@ describe("getForecast: when Supabase fails", () => {
     const fetcher = fetchOk();
     expect((await run(store, fetcher))?.payload).toEqual(newPayload);
     expect(fetcher).toHaveBeenCalledOnce();
+  });
+});
+
+describe("refreshCity (the daily cron)", () => {
+  it("fetches and saves even when the copy is still fresh", async () => {
+    const { store, writes } = fakeStore(row(5));
+    expect(await refreshCity("toronto", { store, fetcher: fetchOk(), now: NOW })).toBe(true);
+    expect(writes).toHaveLength(1);
+  });
+
+  it("reports false and keeps the old copy when Open-Meteo fails", async () => {
+    const { store, writes } = fakeStore(row(5));
+    expect(await refreshCity("toronto", { store, fetcher: fetchFails(), now: NOW })).toBe(false);
+    expect(writes).toHaveLength(0);
   });
 });
 

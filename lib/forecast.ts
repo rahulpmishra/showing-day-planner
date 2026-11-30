@@ -76,3 +76,20 @@ export const supabaseStore: CacheStore = {
     if (error) throw error;
   },
 };
+
+// The daily cron: fetch and save one city whatever the cache's age. Returns false if Open-Meteo or the save failed.
+export async function refreshCity(
+  city: CityId,
+  opts: { store?: CacheStore; fetcher?: () => Promise<OpenMeteoForecast>; now?: number } = {},
+): Promise<boolean> {
+  const store = opts.store ?? supabaseStore;
+  const fetcher = opts.fetcher ?? (() => fetchForecast(findCity(city)!));
+  try {
+    const payload = await fetcher();
+    await store.write({ city, fetched_at: new Date(opts.now ?? Date.now()).toISOString(), payload });
+    return true;
+  } catch (err) {
+    console.error(`cron refresh failed for ${city}`, err);
+    return false;
+  }
+}

@@ -184,7 +184,7 @@ Body: `{ "city", "address", "date", "slot", "agent_name", "website" }`. `201` wi
 
 ### GET /api/cron/refresh
 
-Called once a day by Vercel Cron with `Authorization: Bearer <CRON_SECRET>`. Refreshes all 6 cities' cache rows, which also keeps the free Supabase project from pausing. `401` without the secret.
+Called once a day by Vercel Cron (`vercel.json`, schedule `0 10 * * *`: Vercel Hobby runs it some time between 10:00 and 10:59 UTC, which is 5–6 AM in Toronto in winter) with `Authorization: Bearer <CRON_SECRET>`. It refreshes every city even if its copy is fresh, and reports which cities failed. With no `CRON_SECRET` set it refuses every request. Refreshes all 6 cities' cache rows, which also keeps the free Supabase project from pausing. `401` without the secret.
 
 ## Screens (one page, phone first)
 
