@@ -9,8 +9,8 @@
   --line: #cfd8e3;
   --sign: #f2c230;
   --great: #1e7a4c;
-  --good: #5b8c2a;
-  --fair: #b7791f;
+  --good: #4f7b24; /* white text on it: 5.0:1 (4.5:1 is the minimum) */
+  --fair: #9c6614; /* 4.9:1 */
   --poor: #b4432e;
   --avoid: #7a1f2b;
   --focus: #1d5fd1;
@@ -421,6 +421,10 @@ button.slot:hover {
   .slots {
     grid-template-columns: 1fr;
   }
+  /* "Mississauga" is wider than a third of a 320 px screen */
+  .cities {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 /* ---------------------------------------------------------------- booking sheet */
@@ -542,6 +546,7 @@ button.slot:hover {
 }
 
 .showing {
+  overflow-wrap: anywhere; /* one long unbroken word in a shared address mustn't widen everyone's page */
   background: var(--surface);
   border: 1.5px solid var(--line);
   border-radius: var(--radius-control);

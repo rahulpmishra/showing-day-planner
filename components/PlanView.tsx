@@ -1,6 +1,6 @@
 // The Plan tab: the best time as a lawn sign, the runners-up, then the week day by day.
 import { ago, ordinal } from "@/lib/format";
-import { SLOTS } from "@/lib/slots";
+import { SHOWING_DAY, SLOTS } from "@/lib/slots";
 import type { DayView, SlotView } from "@/lib/week";
 import type { Forecast } from "./Planner";
 import { StaleNotice } from "./States";
@@ -60,6 +60,9 @@ export default function PlanView({ forecast, onPick }: Props) {
         <h2 id="week-heading" className="section-title">
           The week
         </h2>
+        {days.some((d) => d.early_look) && (
+          <p className="quiet">&ldquo;Early look&rdquo; marks days 5 to 7: forecasts that far out often change, so check again closer to the day.</p>
+        )}
         {days.map((d, i) => (
           <DayRow key={d.date} day={d} isToday={i === 0} onPick={onPick} />
         ))}
@@ -83,8 +86,13 @@ export default function PlanView({ forecast, onPick }: Props) {
 
 function DayRow({ day, isToday, onPick }: { day: DayView; isToday: boolean; onPick?: Props["onPick"] }) {
   // Rain and wind cover the showing hours only (see lib/week.ts); the high and low are the whole day.
-  const amount =
-    day.snow_cm ? `${day.snow_cm} cm of snow` : day.precip_mm !== null && day.precip_mm >= 1 ? `${day.precip_mm} mm of rain` : null;
+  // Snow in cm; when there's also 1 mm or more of water, both show, as in the slot reasons,
+  // so a trace of morning snow can't hide an afternoon of rain.
+  const wet = day.precip_mm !== null && day.precip_mm >= 1;
+  let amount: string | null = null;
+  if (day.snow_cm && wet) amount = `${day.snow_cm} cm of snow (${day.precip_mm} mm of water)`;
+  else if (day.snow_cm) amount = `${day.snow_cm} cm of snow`;
+  else if (wet) amount = `${day.precip_mm} mm of rain`;
   const showingHours = [
     day.precip_chance !== null ? `${day.precip_chance}% chance of rain or snow` : null,
     amount,
@@ -92,7 +100,7 @@ function DayRow({ day, isToday, onPick }: { day: DayView; isToday: boolean; onPi
   ].filter(Boolean);
   const facts = [
     day.high !== null && day.low !== null ? `High ${day.high}°, low ${day.low}°.` : null,
-    showingHours.length ? `10 AM to 6 PM: ${showingHours.join(", ")}.` : null,
+    showingHours.length ? `${SHOWING_DAY}: ${showingHours.join(", ")}.` : null,
     day.sunset ? `Sunset ${day.sunset}.` : null,
   ].filter(Boolean);
 
