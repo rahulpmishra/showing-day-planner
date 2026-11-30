@@ -14,9 +14,13 @@ describe("scoreSlot: points", () => {
   });
 
   it.each([
-    [29, 100], [30, 80], [49, 80], [50, 60], [69, 60], [70, 40], [100, 40],
+    [29, 100], [30, 75], [49, 75], [50, 60], [69, 60], [70, 40], [100, 40],
   ])("chance of rain %i%% scores %i", (precipChance, score) => {
     expect(slot({ precipChance }).score).toBe(score);
+  });
+
+  it("an uncertain rain chance (30-49%) can't be Great, even with everything else perfect", () => {
+    expect(slot({ precipChance: 44 })).toMatchObject({ score: 75, band: "Good" });
   });
 
   it("1 mm or more costs 10 and the amount is named", () => {
@@ -29,7 +33,7 @@ describe("scoreSlot: points", () => {
 
   it("any snow costs 15 and the reason says snow, in cm", () => {
     const r = slot({ precipChance: 40, snowCm: 0.6, maxSnowHourCm: 0.4, feelsMin: -3 });
-    expect(r.score).toBe(100 - 20 - 15 - 10);
+    expect(r.score).toBe(100 - 25 - 15 - 10);
     expect(r.reason).toBe("40% chance of snow, 0.6 cm, feels like -3°C, light wind");
   });
 

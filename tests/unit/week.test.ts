@@ -111,7 +111,7 @@ describe("ranking", () => {
     start: DAY,
     sunset: "18:30",
     hours: {
-      [`${DAY}T11`]: { chance: 40 }, // Tue 10-12: 80
+      [`${DAY}T11`]: { chance: 40 }, // Tue 10-12: 75
       [`${DAY}T13`]: { code: 95 }, // Tue 12-2: Avoid (score would be 100)
       "2026-12-02T11": { chance: 55 }, // Wed 10-12: 60
     },

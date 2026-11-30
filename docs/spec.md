@@ -56,7 +56,7 @@ The score is deterministic: a pure function in `lib/scoring.ts`, no AI. Every nu
 
 | Factor | Rule | Points |
 |---|---|---|
-| Chance of rain or snow | highest in the slot, 30–49% | −20 |
+| Chance of rain or snow | highest in the slot, 30–49% | −25 |
 | | 50–69% | −40 |
 | | 70% or more | −60 |
 | Amount | 1 mm or more over the slot | −10 |
@@ -78,7 +78,7 @@ The score never goes below 0.
 - thunderstorm (95, 96, 99),
 - heavy snow (75, 86), or 2 cm or more of snow in any one hour.
 
-**Why these rules.** Rain chance weighs most: it is what keeps visitors home and brings mud onto floors. Amount and snow add to that. Cold and wind matter at the door and on the walk from the car, but nearly every December day in the GTA is cold, so they separate days without swamping rain. A showing after dark loses curb appeal and photos; Toronto's sunset is around 4:40 PM in December, so the 4–6 PM slot usually pays for it. Freezing rain, storms and heavy snow are safety problems (steps, driveways, roads), so no other good number can rescue them.
+**Why these rules.** Rain chance weighs most: it is what keeps visitors home and brings mud onto floors. Even a 30–49% chance costs enough (25) that the slot can be Good at best: "44% chance of rain" should never read as Great. Amount and snow add to that. Cold and wind matter at the door and on the walk from the car, but nearly every December day in the GTA is cold, so they separate days without swamping rain. A showing after dark loses curb appeal and photos; Toronto's sunset is around 4:40 PM in December, so the 4–6 PM slot usually pays for it. Freezing rain, storms and heavy snow are safety problems (steps, driveways, roads), so no other good number can rescue them.
 
 **Reasons.** Built from the same values and penalties that made the score, so the text can never disagree with the rank. Order: precipitation, then temperature, then wind, then darkness.
 

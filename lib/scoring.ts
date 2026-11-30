@@ -6,7 +6,7 @@ export const THRESHOLDS = {
   chance: [
     { from: 70, points: 60 },
     { from: 50, points: 40 },
-    { from: 30, points: 20 },
+    { from: 30, points: 25 }, // an uncertain rain chance tops out at Good, never Great
   ],
   amountMm: { from: 1, points: 10 },
   snow: { points: 15 }, // any snowfall: slush on floors and slower roads
