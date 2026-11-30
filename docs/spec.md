@@ -111,7 +111,7 @@ Example: "Dry, feels like 3°C, light wind".
 - The request asks for: hourly `precipitation_probability, precipitation, snowfall, apparent_temperature, wind_gusts_10m, weather_code`; daily `sunset, temperature_2m_max, temperature_2m_min, precipitation_probability_max, precipitation_sum, snowfall_sum, wind_gusts_10m_max` (the day card summary); `timezone=America/Toronto` (day boundaries only); `timeformat=unixtime`; `forecast_days=8` (one spare day, so the Toronto week is always covered).
 - Thresholds are applied to the rounded numbers the reason shows (feels-like to the degree, rain to 0.1 mm), so "feels like 0°C" is never penalised as below zero.
 
-**Down switch.** `?weather=down` on the page (or on `/api/forecast`) makes the server skip Open-Meteo for that request, as if it were down. It only reads the cache and never writes, so it is harmless on the live app. It exists to demonstrate the fallback. Blocking `/api/forecast` in the browser's dev tools shows the client-side error state. Blocking Open-Meteo in dev tools does nothing, because the browser never calls it.
+**Down switch.** `?weather=down` on the page (or on `/api/forecast`) makes the server skip Open-Meteo for that request, as if it were down. It only reads the cache and never writes, so it is harmless on the live app. The response then carries `weather_service_down: true`, so the screen shows the fallback notice even when the cached copy is recent. It exists to demonstrate the fallback. Blocking `/api/forecast` in the browser's dev tools shows the client-side error state. Blocking Open-Meteo in dev tools does nothing, because the browser never calls it.
 
 ## Saved showings
 
@@ -157,6 +157,7 @@ The browser only calls these routes. JSON in and out. Success bodies are `{ "dat
   "city": { "id": "toronto", "name": "Toronto" },
   "fetched_at": "2026-12-01T15:02:11Z",
   "stale": false,
+  "weather_service_down": false,
   "days": [
     { "date": "2026-12-01", "label": "Tue Dec 1", "early_look": false, "rank": 2,
       "sunset": "4:42 PM", "high": 3, "low": -2, "precip_chance": 40, "precip_mm": 1.2,
@@ -166,11 +167,12 @@ The browser only calls these routes. JSON in and out. Success bodies are `{ "dat
           "reason": "Dry, feels like 3°C, light wind", "rank": 1 }
       ] }
   ],
-  "best": [ { "date": "2026-12-01", "slot": "10-12", "score": 90, "band": "Great", "reason": "..." } ]
+  "best": [ { "date": "2026-12-01", "slot": "10-12", "score": 90, "band": "Great", "reason": "..." } ],
+  "ranked": [ "...every upcoming slot, best to worst, same shape as best" ]
 } }
 ```
 
-`stale: true` means the copy is older than 60 minutes because Open-Meteo could not be reached. Other errors: `400 unknown_city`, `503 weather_unavailable` (no copy at all).
+`stale: true` means the copy is older than 60 minutes (Open-Meteo could not be reached to refresh it). `weather_service_down: true` means Open-Meteo failed, or was switched off with `?weather=down`, on this request. The screen shows the fallback notice when either is true. `fetched_at` is always UTC in the `...Z` form. Other errors: `400 unknown_city`, `503 weather_unavailable` (no copy at all).
 
 ### GET /api/showings
 
