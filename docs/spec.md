@@ -92,7 +92,8 @@ Example: "Dry, feels like 3°C, light wind".
 
 ## Ranking
 
-- All upcoming slots in the week are sorted best to worst: Avoid slots last, then by score, highest first. A tie goes to the sooner slot, because a nearer forecast is more reliable.
+- All upcoming slots in the week are sorted best to worst: Avoid slots last, then by score, highest first. Avoid slots are ordered the same way among themselves (by score, then sooner first), so the least bad one comes first. A tie goes to the sooner slot, because a nearer forecast is more reliable.
+- A slot's `rank` is its place in that whole-week ranking (1 = best time this week), not its place within its day.
 - Days are ranked by their best slot (ties go to the sooner day).
 - The screen shows "Best times this week" (the top 3 slots that are not Avoid), then the 7 days in date order, each with its rank ("2nd best day") and its 4 slots. A "See all slots, best to worst" list shows the full ranking.
 - Bands are always shown as a word next to the colour, never colour alone.
@@ -140,7 +141,7 @@ If the current forecast can't be loaded, the list still shows, with the booked r
 No login, so anyone can post. The guard:
 - zod validation of every field (above). Unknown fields are ignored.
 - The same rules as database check constraints (city list, slot list, lengths, score range, band list).
-- A honeypot: the form has a hidden `website` field that people never see. A bot that fills it gets a normal-looking success response and nothing is saved.
+- A honeypot: the form has a hidden `website` field that people never see. A bot that fills it gets `201` with a made-up id (`{ "data": { "id", "status": "ok" } }`) and nothing is saved. The honeypot is checked before validation, so a bot learns nothing from field errors.
 - No edit or delete route.
 - Not built: rate limiting (listed in the README as a next step).
 
@@ -180,7 +181,7 @@ The browser only calls these routes. JSON in and out. Success bodies are `{ "dat
 
 ### POST /api/showings
 
-Body: `{ "city", "address", "date", "slot", "agent_name", "website" }`. `201` with the saved showing in the same shape as the list. `422 validation_failed` lists every field problem. `503 weather_unavailable` when there is no forecast to rate the slot.
+Body: `{ "city", "address", "date", "slot", "agent_name", "website" }`. `201` with the saved showing in the same shape as the list. `422 validation_failed` lists every field problem at once in `details`, each naming its field (`city`, `address`, `date`, `slot` or `agent_name`) with a message for the realtor. A body that isn't a JSON object is `400 invalid_json`. `503 weather_unavailable` when there is no forecast to rate the slot.
 
 ### GET /api/cron/refresh
 

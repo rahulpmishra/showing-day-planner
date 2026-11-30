@@ -29,7 +29,14 @@ Pick a GTA city, see the next 7 days, and get the best times for a property show
 | `lib/cities.ts` | City ids, names and coordinates |
 | `lib/slots.ts` | Slot ids and hours, Toronto local time |
 | `lib/scoring.ts` | `THRESHOLDS`, the score, bands, hard stops and reason text. Pure, no I/O. |
-| `lib/` | Also the weather cache, Toronto time helpers, showings and validation |
+| `lib/time.ts` | Toronto time: instant to Toronto date and hour, clock and day labels, date arithmetic |
+| `lib/week.ts` | Open-Meteo payload to the week: which hours belong to a slot, ratings, ranking, best 3 |
+| `lib/weather.ts` | The only code that calls Open-Meteo: request parameters, 4 s timeout, shape check |
+| `lib/forecast.ts` | The Supabase weather cache: 60-minute freshness, stale fallback, `?weather=down`, cron refresh |
+| `lib/showings.ts` | Saved showings: rating at booking, re-rating, turned-bad rule, better-time suggestion |
+| `lib/validation.ts` | Checks a new showing (zod plus the Toronto date window) |
+| `lib/http.ts`, `lib/db.ts`, `lib/format.ts` | JSON responses and errors, the server-only Supabase client, display helpers |
+| `components/` | The screen: `Planner` (city, tabs, loading), `PlanView`, `SaveSheet`, `ShowingsView`, `States` |
 | `supabase/migrations/` | Tables, check constraints, grants |
 | `tests/` | Vitest, unit and integration |
 | `scripts/` | Smoke test, secret scanner, git pre-commit hook. Plain Node, no dependencies. |
@@ -57,7 +64,7 @@ Pick a GTA city, see the next 7 days, and get the best times for a property show
 | Change slot hours or add a slot | `lib/slots.ts`, a migration for the check constraint, the spec, `SLOTS` in `scripts/smoke.mjs` |
 | Change a scoring threshold | `THRESHOLDS` in `lib/scoring.ts`, its edge tests, the points table in the spec |
 | Add a weather factor | The Open-Meteo request parameters, `lib/scoring.ts` (penalty and reason), tests, the spec |
-| Change the cache lifetime | The freshness constant in the cache code, the spec's cache section and call count |
+| Change the cache lifetime | `FRESH_FOR_MS` in `lib/forecast.ts`, the spec's cache section and call count |
 | Add a field to a showing | A migration, the zod schema, the save form, the list shape, the spec |
 
 ## Tooling in `.claude/`
