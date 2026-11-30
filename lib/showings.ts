@@ -1,0 +1,117 @@
+// Saved showings: store the rating at booking, re-rate against the current forecast,
+// and flag the ones that have turned bad since.
+import type { CityId } from "./cities";
+import { db } from "./db";
+import { getForecast, type ForecastResult } from "./forecast";
+import { BAND_ORDER, type Band, type Rating } from "./scoring";
+import { findSlot, hasEnded, type SlotId } from "./slots";
+import { torontoParts } from "./time";
+import type { ShowingInput } from "./validation";
+import { buildWeek, rateSlot, type Week } from "./week";
+
+export type ShowingRow = {
+  id: string;
+  city: CityId;
+  address: string;
+  date: string;
+  slot: SlotId;
+  agent_name: string;
+  booked_score: number;
+  booked_band: Band;
+  booked_reason: string;
+  created_at: string;
+};
+
+export type Status = "turned_bad" | "slightly_worse" | "ok" | "unknown";
+type Summary = Pick<Rating, "score" | "band" | "reason">;
+
+export type ShowingView = Omit<ShowingRow, "booked_score" | "booked_band" | "booked_reason"> & {
+  booked: Summary;
+  now: Summary | null;
+  status: Status;
+  alternative: (Summary & { date: string; slot: SlotId }) | null;
+};
+
+export type ShowingStore = {
+  upcoming(fromDate: string): Promise<ShowingRow[]>;
+  insert(row: Omit<ShowingRow, "id" | "created_at">): Promise<ShowingRow>;
+};
+
+type Deps = { store?: ShowingStore; forecastFor?: (city: CityId) => Promise<ForecastResult | null>; now?: number };
+
+// Bands from best to worst. A showing has "turned bad" when its band dropped AND it's now Fair or worse.
+const BAD_FROM = BAND_ORDER.indexOf("Fair");
+
+export function statusFor(booked: Band, now: Band | null): Status {
+  if (now === null) return "unknown";
+  const was = BAND_ORDER.indexOf(booked);
+  const is = BAND_ORDER.indexOf(now);
+  if (is <= was) return "ok";
+  return is >= BAD_FROM ? "turned_bad" : "slightly_worse";
+}
+
+const summary = (r: Rating): Summary => ({ score: r.score, band: r.band, reason: r.reason });
+
+function toView(row: ShowingRow, forecast: ForecastResult | null, week: Week | null): ShowingView {
+  const { booked_score, booked_band, booked_reason, ...rest } = row;
+  const nowRating = forecast ? rateSlot(forecast.payload, row.date, row.slot) : null;
+  const status = statusFor(booked_band, nowRating?.band ?? null);
+  // The best Good-or-Great slot in the same city this week (cut first if time ran short).
+  const better = status === "turned_bad" ? week?.ranked.find((s) => s.band === "Great" || s.band === "Good") : undefined;
+  return {
+    ...rest,
+    booked: { score: booked_score, band: booked_band, reason: booked_reason },
+    now: nowRating ? summary(nowRating) : null,
+    status,
+    alternative: better ? { date: better.date, slot: better.slot, ...summary(better) } : null,
+  };
+}
+
+export async function listShowings({ store = supabaseShowings, forecastFor = (c) => getForecast(c), now = Date.now() }: Deps = {}) {
+  const today = torontoParts(now);
+  const rows = (await store.upcoming(today.date)).filter((r) => !hasEnded(r.date, findSlot(r.slot)!, today));
+
+  // One forecast per city, however many showings it has.
+  const cities = [...new Set(rows.map((r) => r.city))];
+  const forecasts = new Map(await Promise.all(cities.map(async (c) => [c, await forecastFor(c)] as const)));
+  const weeks = new Map(cities.map((c) => [c, forecasts.get(c) ? buildWeek(forecasts.get(c)!.payload, now) : null]));
+
+  const views = rows.map((r) => toView(r, forecasts.get(r.city) ?? null, weeks.get(r.city) ?? null));
+  // Turned-bad first, then soonest first (the store already returns them by date and slot).
+  return [...views.filter((v) => v.status === "turned_bad"), ...views.filter((v) => v.status !== "turned_bad")];
+}
+
+export async function createShowing(input: ShowingInput, { store = supabaseShowings, forecastFor = (c) => getForecast(c), now = Date.now() }: Deps = {}) {
+  const forecast = await forecastFor(input.city);
+  const rating = forecast ? rateSlot(forecast.payload, input.date, input.slot) : null;
+  // Without a rating at booking, "turned bad since booking" could never be checked.
+  if (!rating) throw new Error("weather_unavailable");
+  const saved = await store.insert({
+    ...input,
+    booked_score: rating.score,
+    booked_band: rating.band,
+    booked_reason: rating.reason,
+  });
+  return toView(saved, forecast, forecast ? buildWeek(forecast.payload, now) : null);
+}
+
+const COLUMNS = "id, city, address, date, slot, agent_name, booked_score, booked_band, booked_reason, created_at";
+
+export const supabaseShowings: ShowingStore = {
+  async upcoming(fromDate) {
+    const { data, error } = await db()
+      .from("showings")
+      .select(COLUMNS)
+      .gte("date", fromDate)
+      .order("date")
+      .order("slot")
+      .limit(200);
+    if (error) throw error;
+    return data as ShowingRow[];
+  },
+  async insert(row) {
+    const { data, error } = await db().from("showings").insert(row).select(COLUMNS).single();
+    if (error) throw error;
+    return data as ShowingRow;
+  },
+};

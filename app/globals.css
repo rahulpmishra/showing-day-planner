@@ -422,3 +422,198 @@ button.slot:hover {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------------------------------------------------------------- booking sheet */
+
+.sheet {
+  width: min(100% - 1rem, 34rem);
+  margin: auto auto 0.5rem;
+  border: 3px solid var(--ink);
+  border-radius: 0.75rem;
+  padding: 1.1rem 1.1rem 1.25rem;
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.sheet::backdrop {
+  background: rgb(23 35 59 / 0.55);
+}
+
+.sheet form {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.sheet h2 {
+  font-size: 1.6rem;
+}
+
+.sheet-when {
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 1.25rem;
+}
+
+.sheet-rating {
+  font-size: 0.95rem;
+  margin-bottom: 0.5rem;
+}
+
+.sheet label {
+  font-weight: 700;
+  margin-top: 0.4rem;
+}
+
+.sheet input {
+  font: inherit;
+  min-height: 2.9rem;
+  padding: 0.5rem 0.7rem;
+  border: 1.5px solid var(--ink-soft);
+  border-radius: var(--radius-control);
+  background: #fff;
+  color: var(--ink);
+}
+
+.sheet input[aria-invalid="true"] {
+  border-color: var(--poor);
+  border-width: 2px;
+}
+
+.field-error {
+  color: var(--poor);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.button-quiet {
+  background: transparent;
+  color: var(--ink);
+  border: 1.5px solid var(--line);
+}
+
+.button[disabled] {
+  opacity: 0.6;
+}
+
+/* honeypot: off-screen, not display:none, so simple bots still fill it in */
+.trap {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+/* ---------------------------------------------------------------- showings */
+
+.saved {
+  background: #e3f2ea;
+  border: 1.5px solid var(--great);
+  border-radius: var(--radius-control);
+  padding: 0.75rem 0.9rem;
+  margin-bottom: 0.5rem;
+  font-weight: 700;
+}
+
+.empty {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+  padding: 1rem 0;
+}
+
+.empty h2 {
+  font-size: 1.5rem;
+}
+
+.showing-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.showing {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-control);
+  padding: 0.85rem 0.9rem 0.95rem;
+  display: grid;
+  gap: 0.2rem;
+}
+
+.showing.status-turned_bad {
+  border: 2px solid var(--poor);
+  border-left-width: 8px;
+}
+
+.showing-when {
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 1.35rem;
+  line-height: 1.15;
+}
+
+.showing-where {
+  font-weight: 700;
+}
+
+.showing-who {
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+}
+
+.flag {
+  justify-self: start;
+  margin-top: 0.3rem;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: var(--poor);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.flag-mild {
+  background: transparent;
+  color: var(--ink);
+  border: 1.5px solid var(--fair);
+}
+
+.then-now {
+  margin: 0.5rem 0 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.then-now div {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.then-now dt {
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+
+.then-now dd {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.alternative {
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1.5px dashed var(--line);
+  font-weight: 700;
+  font-size: 0.95rem;
+}

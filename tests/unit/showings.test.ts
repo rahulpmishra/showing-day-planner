@@ -1,0 +1,100 @@
+import { describe, expect, it, vi } from "vitest";
+import type { ForecastResult } from "@/lib/forecast";
+import { createShowing, listShowings, statusFor, type ShowingRow, type ShowingStore } from "@/lib/showings";
+import { makePayload, torontoToUtc } from "../helpers/payload";
+
+const NOW = torontoToUtc("2026-12-01", 11, 30); // Tue 11:30 AM in Toronto
+const forecast = (payload: ReturnType<typeof makePayload>): ForecastResult => ({
+  payload, fetched_at: "2026-12-01T16:00:00.000Z", stale: false, weather_service_down: false,
+});
+// Toronto: Thursday 12-2 is now rainy; everything else is Great
+const rainyThursday = forecast(makePayload({ start: "2026-12-01", sunset: "18:30", hours: { "2026-12-03T13": { chance: 75 } } }));
+
+const row = (over: Partial<ShowingRow>): ShowingRow => ({
+  id: "id", city: "toronto", address: "12 Maple Ave", date: "2026-12-03", slot: "12-14", agent_name: "Priya",
+  booked_score: 100, booked_band: "Great", booked_reason: "Dry, feels like 5°C, light wind", created_at: "2026-11-30T12:00:00Z",
+  ...over,
+});
+
+function fakeStore(rows: ShowingRow[]) {
+  const inserted: unknown[] = [];
+  const store: ShowingStore = {
+    upcoming: vi.fn(async () => rows),
+    insert: vi.fn(async (r) => {
+      inserted.push(r);
+      return { ...r, id: "new-id", created_at: "2026-12-01T16:30:00Z" };
+    }),
+  };
+  return { store, inserted };
+}
+
+describe("statusFor: has the forecast turned bad since booking?", () => {
+  it.each([
+    ["Great", "Great", "ok"],
+    ["Good", "Great", "ok"], // got better
+    ["Great", "Good", "slightly_worse"], // dropped but still Good: no red flag
+    ["Great", "Fair", "turned_bad"],
+    ["Good", "Poor", "turned_bad"],
+    ["Fair", "Poor", "turned_bad"],
+    ["Poor", "Avoid", "turned_bad"],
+    ["Fair", "Fair", "ok"], // booked a Fair slot knowingly: not "turned" bad
+    ["Great", null, "unknown"], // forecast not available right now
+  ] as const)("booked %s, now %s: %s", (booked, now, status) => {
+    expect(statusFor(booked, now)).toBe(status);
+  });
+});
+
+describe("listShowings", () => {
+  it("re-rates each showing, puts turned-bad ones first and suggests a better slot for them", async () => {
+    const { store } = fakeStore([
+      row({ id: "fine", date: "2026-12-02", slot: "10-12" }),
+      row({ id: "bad", date: "2026-12-03", slot: "12-14" }),
+    ]);
+    const list = await listShowings({ store, forecastFor: async () => rainyThursday, now: NOW });
+    expect(list.map((s) => s.id)).toEqual(["bad", "fine"]);
+    expect(list[0]).toMatchObject({
+      status: "turned_bad",
+      booked: { score: 100, band: "Great" },
+      now: { score: 40, band: "Fair" },
+      alternative: { date: "2026-12-01", slot: "12-14", band: "Great" },
+    });
+    expect(list[1]).toMatchObject({ status: "ok", alternative: null });
+  });
+
+  it("hides showings whose slot has ended (the database only filters by date)", async () => {
+    const { store } = fakeStore([row({ id: "this-morning", date: "2026-12-01", slot: "10-12" }), row({ id: "now", date: "2026-12-01", slot: "12-14" })]);
+    // 12:30 PM: the 10-12 showing is over, the 12-2 one is happening
+    const list = await listShowings({ store, forecastFor: async () => rainyThursday, now: torontoToUtc("2026-12-01", 12, 30) });
+    expect(list.map((s) => s.id)).toEqual(["now"]);
+  });
+
+  it("fetches each city's forecast once, however many showings it has", async () => {
+    const { store } = fakeStore([row({ id: "a" }), row({ id: "b", slot: "14-16" }), row({ id: "c", city: "milton" })]);
+    const forecastFor = vi.fn(async (_city: string) => rainyThursday);
+    await listShowings({ store, forecastFor, now: NOW });
+    expect(forecastFor.mock.calls.map((c) => c[0]).sort()).toEqual(["milton", "toronto"]);
+  });
+
+  it("still lists showings when the forecast can't be loaded", async () => {
+    const { store } = fakeStore([row({})]);
+    const list = await listShowings({ store, forecastFor: async () => null, now: NOW });
+    expect(list[0]).toMatchObject({ status: "unknown", now: null, alternative: null, booked: { band: "Great" } });
+  });
+});
+
+describe("createShowing", () => {
+  const input = { city: "toronto", address: "12 Maple Ave", date: "2026-12-03", slot: "12-14", agent_name: "Priya" } as const;
+
+  it("stores the slot's rating at booking time", async () => {
+    const { store, inserted } = fakeStore([]);
+    const saved = await createShowing(input, { store, forecastFor: async () => rainyThursday, now: NOW });
+    expect(inserted[0]).toMatchObject({ ...input, booked_score: 40, booked_band: "Fair" });
+    expect(saved).toMatchObject({ id: "new-id", status: "ok", booked: { band: "Fair" }, now: { band: "Fair" } });
+  });
+
+  it("refuses to save when there is no forecast to rate the slot against", async () => {
+    const { store, inserted } = fakeStore([]);
+    await expect(createShowing(input, { store, forecastFor: async () => null, now: NOW })).rejects.toThrow("weather_unavailable");
+    expect(inserted).toHaveLength(0);
+  });
+});

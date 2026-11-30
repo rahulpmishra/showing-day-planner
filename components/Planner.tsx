@@ -3,8 +3,10 @@
 // The browser only ever calls our own /api routes; the server talks to Open-Meteo and Supabase.
 import { useCallback, useEffect, useState } from "react";
 import { CITIES, findCity, type CityId } from "@/lib/cities";
-import type { Week } from "@/lib/week";
+import type { SlotView, Week } from "@/lib/week";
 import PlanView from "./PlanView";
+import SaveSheet from "./SaveSheet";
+import ShowingsView from "./ShowingsView";
 import { ErrorState, LoadingWeek } from "./States";
 
 export type Forecast = Week & {
@@ -24,6 +26,8 @@ export default function Planner() {
   const [tab, setTab] = useState<"plan" | "showings">("plan");
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const [booking, setBooking] = useState<SlotView | null>(null);
+  const [saved, setSaved] = useState(false);
 
   // Restore the last city on this phone (browser storage only).
   useEffect(() => {
@@ -72,7 +76,7 @@ export default function Planner() {
       </nav>
 
       <div className="tabs" role="tablist" aria-label="View">
-        <button type="button" role="tab" aria-selected={tab === "plan"} onClick={() => setTab("plan")}>
+        <button type="button" role="tab" aria-selected={tab === "plan"} onClick={() => { setTab("plan"); setSaved(false); }}>
           Plan
         </button>
         <button type="button" role="tab" aria-selected={tab === "showings"} onClick={() => setTab("showings")}>
@@ -87,10 +91,32 @@ export default function Planner() {
           ) : load.status === "error" ? (
             <ErrorState message={load.message} onRetry={() => setAttempt((n) => n + 1)} />
           ) : (
-            <PlanView forecast={load.data} />
+            <PlanView forecast={load.data} onPick={setBooking} />
           ))}
-        {tab === "showings" && <p className="quiet">Saved showings will appear here.</p>}
+        {tab === "showings" && (
+          <>
+            {saved && (
+              <p className="saved" role="status">
+                Showing saved. The whole team can see it here.
+              </p>
+            )}
+            <ShowingsView onPlan={() => setTab("plan")} />
+          </>
+        )}
       </main>
+
+      {booking && load.status === "ready" && (
+        <SaveSheet
+          slot={booking}
+          city={load.data.city}
+          onClose={() => setBooking(null)}
+          onSaved={() => {
+            setBooking(null);
+            setSaved(true);
+            setTab("showings");
+          }}
+        />
+      )}
 
       <footer className="footer">
         <p>All times are Toronto time.</p>

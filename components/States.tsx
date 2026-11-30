@@ -13,10 +13,10 @@ export function LoadingWeek() {
   );
 }
 
-export function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
+export function ErrorState({ title = "No forecast to show", message, onRetry }: { title?: string; message: string; onRetry: () => void }) {
   return (
     <div className="problem" role="alert">
-      <h2>No forecast to show</h2>
+      <h2>{title}</h2>
       <p>{message}</p>
       <button type="button" className="button" onClick={onRetry}>
         Try again
