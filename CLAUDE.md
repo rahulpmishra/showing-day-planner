@@ -77,6 +77,6 @@ Deploys are done with the Vercel CLI from this folder, not a Git connection: a p
 
 - `agents/spec-check.md` compares the code, tests and examples with the spec, rule by rule. Read-only.
 - `agents/security-review.md` checks secrets, keys staying on the server, the database lockdown, the public save route and what errors reveal. Read-only.
-- `commands/verify-live.md` is `/verify-live <url>`: runs the smoke test against a deployment and explains each failure.
+- `skills/verify-live/SKILL.md` is `/verify-live <url>`: runs the smoke test against a deployment and explains each failure.
 - `settings.json` holds one hook. Before any `git commit` it runs `scripts/check-secrets.mjs` over the working tree, and before any `git push` over the full history. A finding blocks the command.
 - For commits made outside Claude Code, `git config core.hooksPath scripts/git-hooks` turns on the same scan as a git pre-commit hook.
