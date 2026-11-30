@@ -108,6 +108,7 @@ Example: "Dry, feels like 3°C, light wind".
   2. Missing or older than 60 minutes: call Open-Meteo with a 4-second timeout. On success, save the row and use it.
   3. Call fails or is slow: use the old row and say so ("The weather service isn't answering right now, so this is the forecast saved 2 h ago. Ratings may change when it's back.").
   4. No row at all and the call fails: a plain message ("No forecast to show") with a "Try again" button.
+- Database calls give up after 3 seconds and are not retried. A cache read that fails or times out counts as no copy, so Open-Meteo is still tried.
 - Scores are computed when the data is read, not stored in the cache. A change to a threshold shows up on the next page load.
 - How often the app calls Open-Meteo: at most once per city per hour, and only when someone looks, so at most 6 × 24 = 144 calls a day, plus 6 from the daily cron. The free limit is 10,000 a day per IP.
 - The request asks for: hourly `precipitation_probability, precipitation, snowfall, apparent_temperature, wind_gusts_10m, weather_code`; daily `sunset, temperature_2m_max, temperature_2m_min`; `timezone=America/Toronto` (day boundaries only); `timeformat=unixtime`; `forecast_days=8` (one spare day, so the Toronto week is always covered).
