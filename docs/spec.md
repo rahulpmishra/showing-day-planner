@@ -1,0 +1,219 @@
+# Showing Day Planner: spec
+
+Written before the code. The README and the live app must match this file. If the build changes a rule, this file changes in the same commit.
+
+## Problem
+
+Realtors in the GTA plan showings and open houses days ahead. Bad weather means fewer visitors, muddy floors and worse photos. Today they check a weather app and guess. This app gives them, for one city, the next 7 days ranked by showing slot with a short reason for each, and a shared list of planned showings that warns when a booked slot's forecast has turned bad.
+
+Users are busy realtors on phones. No login.
+
+## Stack
+
+- Next.js 16 (App Router) and TypeScript, deployed on Vercel.
+- Supabase Postgres for saved showings and the weather cache. Only the server talks to it, with the secret key.
+- Open-Meteo Forecast API for weather, called only from the server. No key needed.
+- zod for input validation, Vitest for tests. Plain CSS in one file.
+
+## Cities
+
+Brampton, Mississauga, Toronto, Vaughan, Oakville, Milton. Coordinates are hard-coded in `lib/cities.ts` (taken from Open-Meteo's geocoding API). Adding a city is one line there plus one value in the database check constraint.
+
+| id | Name | Lat | Lon |
+|---|---|---|---|
+| `brampton` | Brampton | 43.6834 | -79.7663 |
+| `mississauga` | Mississauga | 43.5789 | -79.6583 |
+| `toronto` | Toronto | 43.7064 | -79.3986 |
+| `vaughan` | Vaughan | 43.8361 | -79.4983 |
+| `oakville` | Oakville | 43.4501 | -79.6829 |
+| `milton` | Milton | 43.5168 | -79.8829 |
+
+## Slots and days
+
+- Four slots a day, Toronto local time, listed once in `lib/slots.ts`:
+  `10-12` (10 AM–12 PM), `12-14` (12–2 PM), `14-16` (2–4 PM), `16-18` (4–6 PM).
+- The week is today plus the next 6 days, by the Toronto calendar.
+- Slots today that have already started are not shown or ranked.
+- Days 5–7 carry an "Early look" tag: forecasts that far out still change, so the agent should check again.
+
+## Toronto time
+
+- The app asks Open-Meteo for `timeformat=unixtime` (plain UTC instants) and converts every instant to Toronto local time itself with `Intl` and `America/Toronto`.
+- Why not Open-Meteo's own `timezone=America/Toronto` times: it applies one fixed UTC offset to the whole response. Checked on 30 Nov 2026 with a request spanning the 1 Nov clock change: the offset stayed at −5 h for the whole month, so every time before the change was an hour off. A week that contains a clock change would show slots an hour wrong.
+- "Now", "today" and "has this slot started" are always computed in Toronto time, never from the server clock's own zone (Vercel runs in UTC).
+- A saved showing is stored as a calendar `date` plus a slot id, both meaning Toronto local time. It never shifts when the clocks change.
+
+## What makes a slot good or bad
+
+The score is deterministic: a pure function in `lib/scoring.ts`, no AI. Every number below lives in one `THRESHOLDS` object in that file.
+
+**Which hours count.** Open-Meteo's rain, rain chance, snow and gusts at hour H describe the hour *before* H. Feels-like temperature and the weather code are values at H. So for the 10–12 slot:
+- rain chance, rain amount, snowfall and gusts come from the 11:00 and 12:00 values;
+- feels-like comes from the 10:00 and 11:00 values;
+- hazard weather codes are checked at 10:00, 11:00 and 12:00.
+
+**Score.** Start at 100 and subtract:
+
+| Factor | Rule | Points |
+|---|---|---|
+| Chance of rain or snow | highest in the slot, 30–49% | −20 |
+| | 50–69% | −40 |
+| | 70% or more | −60 |
+| Amount | 1 mm or more over the slot | −10 |
+| Snow | any snowfall in the slot | −15 |
+| Feels-like (coldest hour) | below −10°C | −25 |
+| | −10°C to below 0°C | −10 |
+| Feels-like (warmest hour) | above 30°C | −15 |
+| Gusts | strongest in the slot, 40–59 km/h | −10 |
+| | 60 km/h or more | −25 |
+| Darkness | under an hour of the slot is after sunset | −10 |
+| | an hour or more of the slot is after sunset | −25 |
+
+The score never goes below 0.
+
+**Bands.** Great 80 and up, Good 60–79, Fair 40–59, Poor below 40.
+
+**Hard stops.** The slot is **Avoid**, whatever its score, if any of these appear:
+- freezing drizzle or freezing rain (WMO codes 56, 57, 66, 67),
+- thunderstorm (95, 96, 99),
+- heavy snow (75, 86), or 2 cm or more of snow in any one hour.
+
+**Why these rules.** Rain chance weighs most: it is what keeps visitors home and brings mud onto floors. Amount and snow add to that. Cold and wind matter at the door and on the walk from the car, but nearly every December day in the GTA is cold, so they separate days without swamping rain. A showing after dark loses curb appeal and photos; Toronto's sunset is around 4:40 PM in December, so the 4–6 PM slot usually pays for it. Freezing rain, storms and heavy snow are safety problems (steps, driveways, roads), so no other good number can rescue them.
+
+**Reasons.** Built from the same values and penalties that made the score, so the text can never disagree with the rank. Order: precipitation, then temperature, then wind, then darkness.
+
+- Precipitation: "Dry" when the chance is under 30%, under 1 mm and no snow. Otherwise "40% chance of rain", or "snow" instead of "rain" when snowfall is forecast, with the amount when it is 1 mm or more ("70% chance of rain, 3 mm").
+- Temperature: "feels like 3°C" (the coldest hour; the warmest when it is above 30°C).
+- Wind: "light wind" for gusts under 20 km/h, "breezy" for 20–39, "gusts to 45 km/h" from 40.
+- Darkness: "dark after 4:42 PM" when any part of the slot is after sunset.
+- Avoid: "Avoid: freezing rain expected" (or thunderstorm, heavy snow), followed by the usual details.
+
+Example: "Dry, feels like 3°C, light wind".
+
+## Ranking
+
+- All upcoming slots in the week are sorted best to worst: Avoid slots last, then by score, highest first. A tie goes to the sooner slot, because a nearer forecast is more reliable.
+- Days are ranked by their best slot (ties go to the sooner day).
+- The screen shows "Best times this week" (the top 3 slots that are not Avoid), then the 7 days in date order, each with its rank ("2nd best day") and its 4 slots. A "See all slots, best to worst" list shows the full ranking.
+- Bands are always shown as a word next to the colour, never colour alone.
+
+## Weather cache
+
+- One table, `weather_cache`, with one row per city: `city`, `fetched_at`, `payload` (Open-Meteo's response as received).
+- A row is **fresh for 60 minutes**. The North American models in Open-Meteo's default blend update hourly, so refreshing more often mostly returns the same numbers.
+- On a request for a city:
+  1. Fresh row: use it. No call to Open-Meteo.
+  2. Missing or older than 60 minutes: call Open-Meteo with a 4-second timeout. On success, save the row and use it.
+  3. Call fails or is slow: use the old row and say so ("Showing the forecast from 2 h ago. We'll update it when the weather service is back.").
+  4. No row at all and the call fails: a plain message with a Retry button.
+- Scores are computed when the data is read, not stored in the cache. A change to a threshold shows up on the next page load.
+- How often the app calls Open-Meteo: at most once per city per hour, and only when someone looks, so at most 6 × 24 = 144 calls a day, plus 6 from the daily cron. The free limit is 10,000 a day per IP.
+- The request asks for: hourly `precipitation_probability, precipitation, snowfall, apparent_temperature, wind_gusts_10m, weather_code`; daily `sunrise, sunset`; `timezone=America/Toronto` (day boundaries only); `timeformat=unixtime`; `forecast_days=8` (one spare day, so the Toronto week is always covered).
+
+**Down switch.** `?weather=down` on the page (or on `/api/forecast`) makes the server skip Open-Meteo for that request, as if it were down. It only reads the cache and never writes, so it is harmless on the live app. It exists to demonstrate the fallback. Blocking `/api/forecast` in the browser's dev tools shows the client-side error state. Blocking Open-Meteo in dev tools does nothing, because the browser never calls it.
+
+## Saved showings
+
+Fields:
+
+| Field | Rules |
+|---|---|
+| `city` | One of the city ids. Taken from the city picker. The brief's field list leaves it out, but there is no forecast without it. |
+| `address` | 5–200 characters after trimming |
+| `date` | `YYYY-MM-DD`, Toronto calendar date, today to today+6 |
+| `slot` | One of the slot ids. If the date is today, the slot must not have started. |
+| `agent_name` | 1–100 characters after trimming |
+
+At booking, the server scores the slot from the current forecast and stores the result with the showing: `booked_score`, `booked_band`, `booked_reason`. If there is no forecast at all for the city (no cache and Open-Meteo down), saving fails with a plain "can't check the weather right now" message, because a showing with no booking rating could never be flagged.
+
+**The list** shows upcoming showings for all cities (the slot has not ended yet, in Toronto time), soonest first. Each has its booked rating and its current rating side by side.
+
+**Turned bad.** A showing is flagged **Turned bad** (red) when its band is worse than at booking AND it is now Fair, Poor or Avoid. A drop that stays Good or better (Great → Good) shows as "Slightly worse" with no red flag. Band order: Great > Good > Fair > Poor > Avoid. Turned-bad showings are listed first.
+
+**Alternative.** A turned-bad showing also shows the best upcoming slot in the same city this week that is rated Good or Great ("Better: Thu 12–2 PM, Great"), or nothing if there is none.
+
+If the current forecast can't be loaded, the list still shows, with the booked rating and "current forecast unavailable".
+
+## Protecting the public save route
+
+No login, so anyone can post. The guard:
+- zod validation of every field (above). Unknown fields are ignored.
+- The same rules as database check constraints (city list, slot list, lengths, score range, band list).
+- A honeypot: the form has a hidden `website` field that people never see. A bot that fills it gets a normal-looking success response and nothing is saved.
+- No edit or delete route.
+- Not built: rate limiting (listed in the README as a next step).
+
+## API
+
+The browser only calls these routes. JSON in and out. Success bodies are `{ "data": ... }`. Errors are `{ "error": { "code", "message", "details"? } }`, with messages written for a realtor.
+
+### GET /api/forecast?city=toronto
+
+`200`:
+
+```json
+{ "data": {
+  "city": { "id": "toronto", "name": "Toronto" },
+  "fetched_at": "2026-12-01T15:02:11Z",
+  "stale": false,
+  "days": [
+    { "date": "2026-12-01", "label": "Tue Dec 1", "early_look": false, "rank": 2,
+      "sunset": "4:42 PM", "high": 3, "low": -2, "precip_chance": 40, "precip_mm": 1.2,
+      "snow_cm": 0, "gust_max": 35,
+      "slots": [
+        { "slot": "10-12", "label": "10 AM–12 PM", "score": 90, "band": "Great",
+          "reason": "Dry, feels like 3°C, light wind", "rank": 1 }
+      ] }
+  ],
+  "best": [ { "date": "2026-12-01", "slot": "10-12", "score": 90, "band": "Great", "reason": "..." } ]
+} }
+```
+
+`stale: true` means the copy is older than 60 minutes because Open-Meteo could not be reached. Other errors: `400 unknown_city`, `503 weather_unavailable` (no copy at all).
+
+### GET /api/showings
+
+`200`: `{ "data": [ { "id", "city", "address", "date", "slot", "agent_name", "created_at", "booked": { "score", "band", "reason" }, "now": { "score", "band", "reason" } | null, "status": "turned_bad" | "slightly_worse" | "ok" | "unknown", "alternative": { "date", "slot", "score", "band", "reason" } | null } ] }`
+
+### POST /api/showings
+
+Body: `{ "city", "address", "date", "slot", "agent_name", "website" }`. `201` with the saved showing in the same shape as the list. `422 validation_failed` lists every field problem. `503 weather_unavailable` when there is no forecast to rate the slot.
+
+### GET /api/cron/refresh
+
+Called once a day by Vercel Cron with `Authorization: Bearer <CRON_SECRET>`. Refreshes all 6 cities' cache rows, which also keeps the free Supabase project from pausing. `401` without the secret.
+
+## Screens (one page, phone first)
+
+- Top: app name, city picker (six buttons), and two tabs, **Plan** and **Showings**.
+- Plan: "Best times this week" (top 3), then the 7 day cards. Each card shows high and low, rain chance, wind, sunset, an "Early look" tag on days 5–7, and its 4 slots with band and reason. Tapping a slot opens the save form, already filled with city, date and slot.
+- Save form: address and agent name, then Save. The phone remembers the agent name and the last city (browser storage only).
+- Showings: turned-bad ones first with a red flag, then the rest. Booked vs now on each, plus the alternative where there is one.
+- States: a skeleton while loading; a yellow notice when the forecast is stale; a plain message with Retry when the weather can't be loaded; "No showings planned yet" with a pointer to the Plan tab when the list is empty. Never a blank page.
+- Footer: "Weather data by Open-Meteo.com" with a link (required by its CC BY 4.0 licence).
+
+## Data model
+
+SQL lives in `supabase/migrations/`.
+
+- `weather_cache`: `city` (primary key, check in the city list), `fetched_at`, `payload` jsonb.
+- `showings`: `id` uuid, `city`, `address`, `date`, `slot`, `agent_name`, `booked_score` (0–100), `booked_band` (check in the band list), `booked_reason`, `created_at`. Check constraints on every list and length. Index on `(date, slot)`.
+- Row-level security on both tables with no policies, and all rights revoked from `anon` and `authenticated`, so the public key can read nothing. Rights are granted explicitly, and only to `service_role` (the secret key).
+
+## Keys
+
+- `SUPABASE_URL` and `SUPABASE_SECRET_KEY`: server only, never with a `NEXT_PUBLIC_` prefix. The browser bundle contains no Supabase key at all.
+- `CRON_SECRET`: server only.
+- All in Vercel environment variables and the local `.env.local`, which is never committed. `.env.example` lists the names.
+
+## Tests
+
+- `npm test`: unit tests, no network. Every scoring threshold at its edges, every hard stop, darkness, that each penalty shows up in the reason, ranking and ties, the preceding-hour mapping, Toronto conversion across a clock change, the cache flow (fresh, refresh, timeout, Open-Meteo 400, stale fallback, no copy, down switch) with a fake store and fake fetch, validation and the honeypot, and the turned-bad rule. GitHub Actions runs these and the type check on every push.
+- `npm run test:integration`: the real route handlers against the Supabase project in `.env.local`: saving and listing showings, validation errors, the honeypot, and the lockdown (the publishable key can read nothing). Test showings use the agent name `test-run` and are deleted at the start and end of each run. These tests never write fake weather into the cache, because reviewers share that database.
+
+## Out of scope (written down, not built)
+
+- Login, editing or deleting showings, rate limiting.
+- Showings more than 7 days ahead (no forecast to rate them against).
+- Push or email alerts when a showing turns bad.
+- An AI-written summary. The deterministic reason is the explanation.
