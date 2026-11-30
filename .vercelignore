@@ -6,3 +6,7 @@ node_modules
 coverage
 # machine-local npm settings (Windows shell path); Vercel builds on Linux
 .npmrc
+# local tool state: nothing a deploy needs
+supabase/.temp/
+.claude/settings.local.json
+*.tsbuildinfo

@@ -17,7 +17,7 @@ Users are busy realtors on phones. No login.
 
 ## Cities
 
-Brampton, Mississauga, Toronto, Vaughan, Oakville, Milton. Coordinates are hard-coded in `lib/cities.ts` (taken from Open-Meteo's geocoding API). Adding a city is one line there plus one value in the database check constraint.
+Brampton, Mississauga, Toronto, Vaughan, Oakville, Milton. Coordinates are hard-coded in `lib/cities.ts` (taken from Open-Meteo's geocoding API). Adding a city is one line there plus a migration that adds it to both database check constraints (`weather_cache.city` and `showings.city`).
 
 | id | Name | Lat | Lon |
 |---|---|---|---|
@@ -168,16 +168,16 @@ The browser only calls these routes. JSON in and out. Success bodies are `{ "dat
       "sunset": "4:42 PM", "high": 3, "low": -2, "precip_chance": 40, "precip_mm": 1.2,
       "snow_cm": 0, "gust_max": 35,
       "slots": [
-        { "slot": "10-12", "label": "10 AM–12 PM", "score": 90, "band": "Great",
-          "reason": "Dry, feels like 3°C, light wind", "rank": 1 }
+        { "date": "2026-12-01", "slot": "10-12", "label": "10 AM–12 PM", "rank": 1,
+          "score": 90, "band": "Great", "reason": "Dry, feels like 3°C, light wind", "hazard": null }
       ] }
   ],
-  "best": [ { "date": "2026-12-01", "slot": "10-12", "score": 90, "band": "Great", "reason": "..." } ],
+  "best": [ "...the top 3 slots that are not Avoid, same shape as a day's slot" ],
   "ranked": [ "...every upcoming slot, best to worst, same shape as best" ]
 } }
 ```
 
-`stale: true` means the copy is older than 60 minutes (Open-Meteo could not be reached to refresh it). `weather_service_down: true` means Open-Meteo failed, or was switched off with `?weather=down`, on this request. The screen shows the fallback notice when either is true. `fetched_at` is always UTC in the `...Z` form. Other errors: `400 unknown_city`, `503 weather_unavailable` (no copy at all).
+`stale: true` means the copy is older than 60 minutes (Open-Meteo could not be reached to refresh it). `weather_service_down: true` means Open-Meteo failed, or was switched off with `?weather=down`, on this request. The screen shows the fallback notice when either is true. `fetched_at` is always UTC in the `...Z` form. `hazard` is the hard stop's name ("freezing rain") when the band is Avoid, otherwise `null`. Other errors: `400 unknown_city`, `503 weather_unavailable` (no copy at all).
 
 ### GET /api/showings
 

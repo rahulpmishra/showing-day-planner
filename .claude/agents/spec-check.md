@@ -21,11 +21,11 @@ Never open `.env.local` or `.env`.
 
 ## Look hardest at
 
-- **Scoring** (`lib/scoring.ts`): every number in the points table against `THRESHOLDS`, cell by cell, including which side of each edge is inclusive. The band edges (80, 60, 40). The hard-stop WMO codes and the 2 cm-per-hour snow rule. The score floor of 0.
+- **Scoring** (`lib/scoring.ts`): every number in the points table against `THRESHOLDS`, cell by cell, including which side of each edge is inclusive. The band edges (90, 60, 40). The hard-stop WMO codes and the 2 cm-per-hour snow rule. The score floor of 0.
 - **Which hours count**: rain chance, amount, snow and gusts from the hours ending inside the slot; feels-like from the hours starting inside it; hazard codes at all three. An off-by-one hour here is easy to miss and the tests may share the mistake.
 - **Reasons**: built from the same values as the score, in the stated order, with the stated wording and cut-offs (30%, 1 mm, 20 and 40 km/h).
 - **Toronto time**: `timeformat=unixtime`, conversion with `Intl` and `America/Toronto`, "today" and "has this slot started" never taken from the server clock's zone. Look for `new Date().getDate()`, `getHours()`, `toISOString().slice(0, 10)` and similar on a path that decides a date.
-- **Ranking**: Avoid last, then score, ties to the sooner slot; days ranked by their best slot; "best" is the top 3 that are not Avoid; Early look on days 5–7.
+- **Ranking**: Avoid last, then score, ties to the sooner slot; days ranked by the average of their open slots, Avoid counting as 0, ties to the sooner day; "best" is the top 3 that are not Avoid; Early look on days 5–7.
 - **Cache**: 60-minute freshness, 4-second timeout, stale fallback, 503 only with no copy, `?weather=down` never writes, scores computed on read, the Open-Meteo request parameters.
 - **Showings**: every field rule, date window and started-slot rule in Toronto time, the honeypot (normal-looking success, nothing saved), booked score stored at save, 503 when there is no forecast, the "upcoming" filter, the turned-bad and slightly-worse rules, turned-bad first, the alternative (same city, Good or Great, upcoming).
 - **Response shapes**: field names and nesting against the API section, `{ data }` and `{ error: { code, message, details? } }`.

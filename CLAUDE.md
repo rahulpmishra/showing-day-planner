@@ -67,7 +67,7 @@ Deploys are done with the Vercel CLI from this folder, not a Git connection: a p
 
 | Change | Files |
 |---|---|
-| Add a city | `lib/cities.ts`, a migration for the check constraints, the city table in the spec |
+| Add a city | `lib/cities.ts`, a migration that adds it to both city check constraints (`weather_cache` and `showings`), the city table in the spec, and the words "six cities" in `lib/validation.ts` and the spec |
 | Change slot hours or add a slot | `lib/slots.ts`, a migration for the check constraint, the spec, `SLOTS` in `scripts/smoke.mjs`. Slot ids are sorted as text (ranking ties, the showings list), so keep them in time order as text: `08-10`, not `8-10`. The day card's "10 AM to 6 PM" follows `SLOTS` |
 | Change a scoring threshold | `THRESHOLDS` in `lib/scoring.ts`, its edge tests, the points table in the spec. A band edge also lives in `bandFor` in `scripts/smoke.mjs`, an independent copy on purpose |
 | Add a weather factor | The Open-Meteo request parameters, `lib/scoring.ts` (penalty and reason), tests, the spec |
