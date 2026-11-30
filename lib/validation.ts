@@ -9,20 +9,26 @@ import { WEEK_DAYS } from "./week";
 
 export type ShowingInput = { city: CityId; address: string; date: string; slot: SlotId; agent_name: string };
 
+// Postgres can't store a NUL character or half of an emoji pair; refuse them here instead of failing with a 500.
+const storable = (s: string) => !s.includes("\u0000") && s.isWellFormed();
+const UNUSUAL = "Remove the unusual characters.";
+
 const schema = z.object({
   city: z.enum(CITY_IDS, { error: "Pick one of the six cities." }),
   address: z
     .string({ error: "Enter the property address." })
     .trim()
     .min(5, "Enter the property address (at least 5 characters).")
-    .max(200, "Keep the address under 200 characters."),
+    .max(200, "Keep the address under 200 characters.")
+    .refine(storable, UNUSUAL),
   date: z.iso.date({ error: "Pick a date in the next 7 days." }),
   slot: z.enum(SLOT_IDS, { error: "Pick one of the four time slots." }),
   agent_name: z
     .string({ error: "Enter your name." })
     .trim()
     .min(1, "Enter your name.")
-    .max(100, "Keep your name under 100 characters."),
+    .max(100, "Keep your name under 100 characters.")
+    .refine(storable, UNUSUAL),
 });
 
 export function parseShowing(body: unknown, nowMs: number): { ok: true; value: ShowingInput } | { ok: false; details: FieldProblem[] } {

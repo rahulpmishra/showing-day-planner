@@ -1,5 +1,6 @@
 // Saved showings: store the rating at booking, re-rate against the current forecast,
 // and flag the ones that have turned bad since.
+import { randomUUID } from "node:crypto";
 import type { CityId } from "./cities";
 import { db } from "./db";
 import { getForecast, type ForecastResult } from "./forecast";
@@ -94,6 +95,12 @@ export async function createShowing(input: ShowingInput, { store = supabaseShowi
   });
   return toView(saved, forecast, forecast ? buildWeek(forecast.payload, now) : null);
 }
+
+// For the honeypot: answers exactly like a real save, stores nothing.
+export const discardStore: ShowingStore = {
+  upcoming: async () => [],
+  insert: async (row) => ({ ...row, id: randomUUID(), created_at: new Date().toISOString() }),
+};
 
 const COLUMNS = "id, city, address, date, slot, agent_name, booked_score, booked_band, booked_reason, created_at";
 

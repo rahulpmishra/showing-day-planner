@@ -40,6 +40,6 @@ describe("lockdown: the publishable key can read and write nothing", () => {
 
   it("can't write the weather cache", async () => {
     const { error } = await anon.from("weather_cache").upsert({ city: "toronto", fetched_at: new Date().toISOString(), payload: {} });
-    expect(error).not.toBeNull();
+    expect(error?.code).toBe("42501"); // permission denied, not just any error (a bad key would also error)
   });
 });

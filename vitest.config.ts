@@ -2,7 +2,11 @@ import path from "node:path";
 import { defineConfig } from "vitest/config";
 import { loadEnv } from "vite";
 
-const alias = { "@": path.resolve(import.meta.dirname) };
+// "server-only" throws outside Next's server build, so tests swap it for an empty module.
+const alias = {
+  "@": path.resolve(import.meta.dirname),
+  "server-only": path.resolve(import.meta.dirname, "tests/helpers/empty.ts"),
+};
 
 export default defineConfig({
   test: {

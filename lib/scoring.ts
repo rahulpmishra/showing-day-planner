@@ -82,11 +82,13 @@ export function scoreSlot(w: SlotWeather): Rating {
 
   // precipitation
   const what = snow > 0 ? "snow" : "rain";
+  const wet = mm >= T.amountMm.from;
   const chanceRule = T.chance.find((c) => chance >= c.from);
   if (chanceRule) score -= chanceRule.points;
-  if (mm >= T.amountMm.from) score -= T.amountMm.points;
+  if (wet) score -= T.amountMm.points;
   if (snow > 0) score -= T.snow.points;
-  const amount = snow > 0 ? `${snow} cm` : mm >= T.amountMm.from ? `${mm} mm` : null;
+  // Snow is named in cm; when it also carries 1 mm or more of water, both show, so that penalty is visible too.
+  const amount = snow > 0 ? (wet ? `${snow} cm (${mm} mm of water)` : `${snow} cm`) : wet ? `${mm} mm` : null;
   if (!chanceRule && !amount) parts.push("Dry");
   else parts.push([chanceRule ? `${chance}% chance of ${what}` : `Some ${what}`, amount].filter(Boolean).join(", "));
 

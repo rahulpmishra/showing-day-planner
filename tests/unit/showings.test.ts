@@ -82,6 +82,15 @@ describe("listShowings", () => {
   });
 });
 
+describe("listShowings: no better time", () => {
+  it("suggests nothing when the city has no Good or Great slot left this week", async () => {
+    const { store } = fakeStore([row({})]);
+    const allBad = forecast(makePayload({ start: "2026-12-01", base: { chance: 80 } }));
+    const [s] = await listShowings({ store, forecastFor: async () => allBad, now: NOW });
+    expect(s).toMatchObject({ status: "turned_bad", alternative: null });
+  });
+});
+
 describe("createShowing", () => {
   const input = { city: "toronto", address: "12 Maple Ave", date: "2026-12-03", slot: "12-14", agent_name: "Priya" } as const;
 

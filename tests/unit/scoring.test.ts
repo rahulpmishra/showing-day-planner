@@ -37,6 +37,12 @@ describe("scoreSlot: points", () => {
     expect(r.reason).toBe("40% chance of snow, 0.6 cm, feels like -3°C, light wind");
   });
 
+  it("snow with 1 mm or more of water shows both, so the amount penalty is visible", () => {
+    const r = slot({ precipChance: 60, snowCm: 1.5, maxSnowHourCm: 1, precipMm: 2, feelsMin: -3 });
+    expect(r.score).toBe(100 - 40 - 10 - 15 - 10);
+    expect(r.reason).toBe("60% chance of snow, 1.5 cm (2 mm of water), feels like -3°C, light wind");
+  });
+
   it("light rain under 30% chance is still named when it adds up to 1 mm", () => {
     const r = slot({ precipChance: 20, precipMm: 1.2 });
     expect(r.score).toBe(90);
@@ -56,6 +62,10 @@ describe("scoreSlot: points", () => {
     expect(r.reason).toContain("1 mm");
   });
 
+  it("exactly 30°C is not 'above 30'", () => {
+    expect(slot({ feelsMin: 28, feelsMax: 30 }).score).toBe(100);
+  });
+
   it("heat above 30°C costs 15 and the reason quotes the warmest hour", () => {
     const r = slot({ feelsMin: 29, feelsMax: 31 });
     expect(r.score).toBe(85);
@@ -72,7 +82,10 @@ describe("scoreSlot: points", () => {
   });
 
   it("darkness: under an hour costs 10, an hour or more costs 25, and says when it gets dark", () => {
+    expect(slot({ darkMinutes: 0 }).score).toBe(100);
+    expect(slot({ darkMinutes: 1 }).score).toBe(90);
     expect(slot({ darkMinutes: 59 }).score).toBe(90);
+    expect(slot({ darkMinutes: 60 }).score).toBe(75);
     const r = slot({ darkMinutes: 78 });
     expect(r.score).toBe(75);
     expect(r.reason).toBe("Dry, feels like 12°C, light wind, dark after 4:42 PM");

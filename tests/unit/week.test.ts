@@ -151,6 +151,13 @@ describe("ranking", () => {
     expect(w.days[1].rank).toBe(1);
   });
 
+  it("Avoid slots are ranked among themselves by score, so the least bad comes first", () => {
+    const stormy = makePayload({ start: DAY, sunset: "18:30", base: { code: 95 }, hours: { [`${DAY}T11`]: { chance: 80 } } });
+    const ranked = buildWeek(stormy, at(DAY, 8)).ranked;
+    expect(ranked.every((s) => s.band === "Avoid")).toBe(true);
+    expect(ranked.at(-1)).toMatchObject({ date: DAY, slot: "10-12" }); // Avoid and wet: last of all
+  });
+
   it("best times skip Avoid slots even when they outscore everything", () => {
     const stormy = makePayload({ start: DAY, base: { code: 95 } });
     expect(buildWeek(stormy, at(DAY, 8)).best).toEqual([]);

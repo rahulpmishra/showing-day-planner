@@ -53,6 +53,16 @@ describe("parseShowing", () => {
     expect(fields(parseShowing({ ...good, agent_name: "   " }, NOW))).toEqual(["agent_name"]);
   });
 
+  it("characters the database can't store are field problems, not a 500 later", () => {
+    expect(fields(parseShowing({ ...good, address: "12 Main St\u0000" }, NOW))).toEqual(["address"]);
+    expect(fields(parseShowing({ ...good, agent_name: "Pri\ud800ya" }, NOW))).toEqual(["agent_name"]); // half an emoji
+    expect(parseShowing({ ...good, address: "12 Rue Émile \u{1F3E0}" }, NOW).ok).toBe(true); // accents and whole emoji are fine
+  });
+
+  it("counts characters the way the database does (an emoji is one)", () => {
+    expect(fields(parseShowing({ ...good, address: "\u{1F3E0}\u{1F3E0}\u{1F3E0}" }, NOW))).toEqual(["address"]); // 3 < 5
+  });
+
   it("wrong types are field problems, not crashes", () => {
     expect(fields(parseShowing({ ...good, address: 42, slot: null }, NOW)).sort()).toEqual(["address", "slot"]);
   });

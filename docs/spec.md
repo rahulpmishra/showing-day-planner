@@ -82,11 +82,11 @@ The score never goes below 0.
 
 **Reasons.** Built from the same values and penalties that made the score, so the text can never disagree with the rank. Order: precipitation, then temperature, then wind, then darkness.
 
-- Precipitation: "Dry" when the chance is under 30%, under 1 mm and no snow. Otherwise "40% chance of rain", or "snow" instead of "rain" when snowfall is forecast, with the amount when it is 1 mm or more ("70% chance of rain, 3 mm").
+- Precipitation: "Dry" when the chance is under 30%, under 1 mm and no snow. Otherwise "40% chance of rain", or "snow" instead of "rain" when snowfall is forecast. The amount follows: rain in mm when it is 1 mm or more ("70% chance of rain, 3 mm"); snow in cm, plus its water in mm when that is 1 mm or more, so the amount penalty is always visible ("60% chance of snow, 1.5 cm (2 mm of water)"). With a chance under 30% but some rain or snow forecast, it reads "Some rain, 1.2 mm" or "Some snow, 0.4 cm".
 - Temperature: "feels like 3°C" (the coldest hour; the warmest when it is above 30°C).
 - Wind: "light wind" for gusts under 20 km/h, "breezy" for 20–39, "gusts to 45 km/h" from 40.
 - Darkness: "dark after 4:42 PM" when any part of the slot is after sunset.
-- Avoid: "Avoid: freezing rain expected" (or thunderstorm, heavy snow), followed by the usual details.
+- Avoid: "Avoid: freezing rain expected." (or freezing drizzle, thunderstorm, heavy snow), followed by the usual details.
 
 Example: "Dry, feels like 3°C, light wind".
 
@@ -95,7 +95,7 @@ Example: "Dry, feels like 3°C, light wind".
 - All upcoming slots in the week are sorted best to worst: Avoid slots last, then by score, highest first. Avoid slots are ordered the same way among themselves (by score, then sooner first), so the least bad one comes first. A tie goes to the sooner slot, because a nearer forecast is more reliable.
 - A slot's `rank` is its place in that whole-week ranking (1 = best time this week), not its place within its day.
 - Days are ranked by their best slot (ties go to the sooner day).
-- The screen shows "Best times this week" (the top 3 slots that are not Avoid), then the 7 days in date order, each with its rank ("2nd best day") and its 4 slots. A "See all slots, best to worst" list shows the full ranking.
+- The screen shows "Best time in {city} this week" (the best slot that is not Avoid, as a sign, with the next two under it), then the 7 days in date order, each with its rank ("2nd best day") and its 4 slots. A "See all 28 times, best to worst" list shows the full ranking.
 - Bands are always shown as a word next to the colour, never colour alone.
 
 ## Weather cache
@@ -105,14 +105,14 @@ Example: "Dry, feels like 3°C, light wind".
 - On a request for a city:
   1. Fresh row: use it. No call to Open-Meteo.
   2. Missing or older than 60 minutes: call Open-Meteo with a 4-second timeout. On success, save the row and use it.
-  3. Call fails or is slow: use the old row and say so ("Showing the forecast from 2 h ago. We'll update it when the weather service is back.").
-  4. No row at all and the call fails: a plain message with a Retry button.
+  3. Call fails or is slow: use the old row and say so ("The weather service isn't answering right now, so this is the forecast saved 2 h ago. Ratings may change when it's back.").
+  4. No row at all and the call fails: a plain message ("No forecast to show") with a "Try again" button.
 - Scores are computed when the data is read, not stored in the cache. A change to a threshold shows up on the next page load.
 - How often the app calls Open-Meteo: at most once per city per hour, and only when someone looks, so at most 6 × 24 = 144 calls a day, plus 6 from the daily cron. The free limit is 10,000 a day per IP.
 - The request asks for: hourly `precipitation_probability, precipitation, snowfall, apparent_temperature, wind_gusts_10m, weather_code`; daily `sunset, temperature_2m_max, temperature_2m_min`; `timezone=America/Toronto` (day boundaries only); `timeformat=unixtime`; `forecast_days=8` (one spare day, so the Toronto week is always covered).
 - Thresholds are applied to the rounded numbers the reason shows (feels-like to the degree, rain to 0.1 mm), so "feels like 0°C" is never penalised as below zero.
 
-**Down switch.** `?weather=down` on the page (or on `/api/forecast`) makes the server skip Open-Meteo for that request, as if it were down. It only reads the cache and never writes, so it is harmless on the live app. The response then carries `weather_service_down: true`, so the screen shows the fallback notice even when the cached copy is recent. It exists to demonstrate the fallback. Blocking `/api/forecast` in the browser's dev tools shows the client-side error state. Blocking Open-Meteo in dev tools does nothing, because the browser never calls it.
+**Down switch.** `?weather=down` on the page (or on `/api/forecast`) makes the server skip Open-Meteo for the forecast request, as if it were down. It applies to the Plan tab's forecast only; the Showings tab and saving a showing use the normal path. It only reads the cache and never writes, so it is harmless on the live app. The response then carries `weather_service_down: true`, so the screen shows the fallback notice even when the cached copy is recent. It exists to demonstrate the fallback. Blocking `/api/forecast` in the browser's dev tools shows the client-side error state. Blocking Open-Meteo in dev tools does nothing, because the browser never calls it.
 
 ## Saved showings
 
@@ -121,14 +121,14 @@ Fields:
 | Field | Rules |
 |---|---|
 | `city` | One of the city ids. Taken from the city picker. The brief's field list leaves it out, but there is no forecast without it. |
-| `address` | 5–200 characters after trimming |
+| `address` | 5–200 characters after trimming, counted as the database counts them (an emoji is one). No NUL characters or broken emoji halves, which Postgres can't store ("Remove the unusual characters.") |
 | `date` | `YYYY-MM-DD`, Toronto calendar date, today to today+6 |
 | `slot` | One of the slot ids. If the date is today, the slot must not have started. |
-| `agent_name` | 1–100 characters after trimming |
+| `agent_name` | 1–100 characters after trimming, same character rules as the address |
 
 At booking, the server scores the slot from the current forecast and stores the result with the showing: `booked_score`, `booked_band`, `booked_reason`. If there is no forecast at all for the city (no cache and Open-Meteo down), saving fails with a plain "can't check the weather right now" message, because a showing with no booking rating could never be flagged.
 
-**The list** shows upcoming showings for all cities (the slot has not ended yet, in Toronto time), soonest first. Each has its booked rating and its current rating side by side.
+**The list** shows upcoming showings for all cities (the slot has not ended yet, in Toronto time), soonest first, at most 200. Each has its booked rating and its current rating side by side.
 
 **Turned bad.** A showing is flagged **Turned bad** (red) when its band is worse than at booking AND it is now Fair, Poor or Avoid. A drop that stays Good or better (Great → Good) shows as "Slightly worse" with no red flag. Band order: Great > Good > Fair > Poor > Avoid. Turned-bad showings are listed first.
 
@@ -141,7 +141,7 @@ If the current forecast can't be loaded, the list still shows, with the booked r
 No login, so anyone can post. The guard:
 - zod validation of every field (above). Unknown fields are ignored.
 - The same rules as database check constraints (city list, slot list, lengths, score range, band list).
-- A honeypot: the form has a hidden `website` field that people never see. A bot that fills it gets `201` with a made-up id (`{ "data": { "id", "status": "ok" } }`) and nothing is saved. The honeypot is checked before validation, so a bot learns nothing from field errors.
+- A honeypot: the form has a hidden `website` field that people never see. Any non-empty value (a string or anything else) marks a bot. The request is validated like any other (a bot with bad fields gets the same `422` a person would), then gets exactly the `201` answer a real save gives, with a made-up id, and nothing is stored. So the reply can't tell a bot it was caught.
 - No edit or delete route.
 - Not built: rate limiting (listed in the README as a next step).
 
@@ -190,10 +190,10 @@ Called once a day by Vercel Cron (`vercel.json`, schedule `0 10 * * *`: Vercel H
 ## Screens (one page, phone first)
 
 - Top: app name, city picker (six buttons), and two tabs, **Plan** and **Showings**.
-- Plan: "Best times this week" (top 3), then the 7 day cards. Each card shows high and low, then the rain chance, rain or snow amount and strongest gust between 10 AM and 6 PM (overnight weather doesn't matter for a showing), sunset, an "Early look" tag on days 5–7, and its 4 slots with band and reason. Tapping a slot opens the save form, already filled with city, date and slot.
+- Plan: "Best time in {city} this week" (the top 3), then the 7 day cards. Each card shows high and low, then the rain chance, rain or snow amount and strongest gust between 10 AM and 6 PM (overnight weather doesn't matter for a showing), sunset, an "Early look" tag on days 5–7, and its 4 slots with band and reason. Tapping a slot opens the save form, already filled with city, date and slot.
 - Save form: address and agent name, then Save. The phone remembers the agent name and the last city (browser storage only).
 - Showings: turned-bad ones first with a red flag, then the rest. Booked vs now on each, plus the alternative where there is one.
-- States: a skeleton while loading; a yellow notice when the forecast is stale; a plain message with Retry when the weather can't be loaded; "No showings planned yet" with a pointer to the Plan tab when the list is empty. Never a blank page.
+- States: a skeleton while loading; a yellow notice when the forecast is stale; a plain message with "Try again" when the weather can't be loaded; "No showings planned yet" with a pointer to the Plan tab when the list is empty. Never a blank page.
 - Footer: "Weather data by Open-Meteo.com" with a link (required by its CC BY 4.0 licence).
 
 ## Data model

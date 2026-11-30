@@ -1,6 +1,5 @@
-import { randomUUID } from "node:crypto";
 import { apiError, guarded, json } from "@/lib/http";
-import { createShowing, listShowings } from "@/lib/showings";
+import { createShowing, discardStore, listShowings } from "@/lib/showings";
 import { parseShowing } from "@/lib/validation";
 
 // GET /api/showings: upcoming showings for every city, turned-bad ones first.
@@ -16,19 +15,16 @@ export function POST(request: Request) {
       return apiError(400, "invalid_json", "Send the showing as a JSON object.");
     }
 
-    // Honeypot: people never see the "website" field, so anything in it came from a bot.
-    // The bot gets a normal-looking answer and nothing is saved.
-    if (typeof body.website === "string" && body.website.trim() !== "") {
-      return json({ data: { id: randomUUID(), status: "ok" } }, 201);
-    }
-
     const parsed = parseShowing(body, Date.now());
     if (!parsed.ok) {
       return apiError(422, "validation_failed", "Some details need fixing.", parsed.details);
     }
 
+    // Honeypot: people never see the "website" field, so anything in it came from a bot.
+    // The bot gets exactly the answer a real save gives, but nothing is stored.
+    const bot = body.website != null && body.website !== "";
     try {
-      return json({ data: await createShowing(parsed.value) }, 201);
+      return json({ data: await createShowing(parsed.value, bot ? { store: discardStore } : {}) }, 201);
     } catch (err) {
       if (err instanceof Error && err.message === "weather_unavailable") {
         return apiError(503, "weather_unavailable", "We can't check the weather for that time right now, so the showing wasn't saved. Please try again in a few minutes.");

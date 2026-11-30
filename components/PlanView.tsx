@@ -83,8 +83,11 @@ export default function PlanView({ forecast, onPick }: Props) {
 
 function DayRow({ day, onPick }: { day: DayView; onPick?: Props["onPick"] }) {
   // Rain and wind cover the showing hours only (see lib/week.ts); the high and low are the whole day.
+  const amount =
+    day.snow_cm ? `${day.snow_cm} cm of snow` : day.precip_mm !== null && day.precip_mm >= 1 ? `${day.precip_mm} mm of rain` : null;
   const showingHours = [
     day.precip_chance !== null ? `${day.precip_chance}% chance of rain or snow` : null,
+    amount,
     day.gust_max !== null ? `gusts to ${day.gust_max} km/h` : null,
   ].filter(Boolean);
   const facts = [

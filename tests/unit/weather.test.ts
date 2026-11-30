@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { findCity } from "@/lib/cities";
-import { fetchForecast, forecastUrl, isForecast } from "@/lib/weather";
+import { TIMEOUT_MS, fetchForecast, forecastUrl, isForecast } from "@/lib/weather";
 import { makePayload } from "../helpers/payload";
 
 const toronto = findCity("toronto")!;
@@ -17,11 +17,13 @@ describe("forecastUrl", () => {
     expect(q.get("timezone")).toBe("America/Toronto");
     expect(q.get("forecast_days")).toBe("8");
     expect(q.get("hourly")).toBe("precipitation_probability,precipitation,snowfall,apparent_temperature,wind_gusts_10m,weather_code");
-    expect(q.get("daily")).toContain("sunset");
+    expect(q.get("daily")).toBe("sunset,temperature_2m_max,temperature_2m_min");
   });
 });
 
 describe("fetchForecast", () => {
+  it("waits at most 4 seconds by default", () => expect(TIMEOUT_MS).toBe(4000));
+
   it("returns the payload when Open-Meteo answers properly", async () => {
     const payload = makePayload({ start: "2026-12-01" });
     await expect(fetchForecast(toronto, { fetchImpl: ok(payload) })).resolves.toEqual(payload);

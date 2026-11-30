@@ -47,11 +47,18 @@ describe("POST /api/showings", () => {
     expect(res.status).toBe(400);
   });
 
-  it("honeypot filled: looks like success, saves nothing", async () => {
+  it("honeypot filled: the same answer as a real save, but nothing is stored", async () => {
     const trap = { ...good, address: "9 Honeypot Rd (automated test)", website: "http://spam.example" };
     const r = await post(trap);
     expect(r.status).toBe(201);
+    expect(Object.keys(r.body.data).sort()).toEqual(Object.keys((await post(good)).body.data).sort());
+    expect(r.body.data).toMatchObject({ address: trap.address, city: "milton", status: "ok" });
     expect((await testRows()).some((row) => row.address === trap.address)).toBe(false);
+  });
+
+  it("a NUL character is a 422, not a 500 from the database", async () => {
+    const r = await post({ ...good, address: "12 Main St\u0000" });
+    expect(r.status).toBe(422);
   });
 
   it("the database refuses bad rows even if the code let one through", async () => {
@@ -74,6 +81,6 @@ describe("lockdown: the publishable key can read and write no showings", () => {
 
   it("can't add one", async () => {
     const { error } = await anon.from("showings").insert({ ...good, booked_score: 90, booked_band: "Great", booked_reason: "x" });
-    expect(error).not.toBeNull();
+    expect(error?.code).toBe("42501"); // permission denied, not just any error (a bad key would also error)
   });
 });
