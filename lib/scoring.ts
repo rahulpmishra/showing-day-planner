@@ -81,7 +81,11 @@ export function scoreSlot(w: SlotWeather): Rating {
   const parts: string[] = [];
 
   // precipitation
-  const what = snow > 0 ? "snow" : "rain";
+  // A chance often comes with no amount. With every hour feeling below freezing it may well fall as snow.
+  const freezing = feelsMax !== null && feelsMax < 0;
+  let what = "rain";
+  if (snow > 0) what = "snow";
+  else if (freezing) what = "rain or snow";
   const wet = mm >= T.amountMm.from;
   const chanceRule = T.chance.find((c) => chance >= c.from);
   if (chanceRule) score -= chanceRule.points;

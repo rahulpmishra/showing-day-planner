@@ -83,7 +83,7 @@ The score never goes below 0.
 
 **Reasons.** Built from the same values and penalties that made the score, so the text can never disagree with the rank. Order: precipitation, then temperature, then wind, then darkness.
 
-- Precipitation: "Dry" when the chance is under 30%, under 1 mm and no snow. Otherwise "40% chance of rain", or "snow" instead of "rain" when snowfall is forecast. The amount follows: rain in mm when it is 1 mm or more ("70% chance of rain, 3 mm"); snow in cm, plus its water in mm when that is 1 mm or more, so the amount penalty is always visible ("60% chance of snow, 1.5 cm (2 mm of water)"). With a chance under 30% but some rain or snow forecast, it reads "Some rain, 1.2 mm" or "Some snow, 0.4 cm".
+- Precipitation: "Dry" when the chance is under 30%, under 1 mm and no snow. Otherwise "40% chance of rain", or "snow" instead of "rain" when snowfall is forecast. With no snowfall forecast but every hour of the slot feeling below 0°C, it says "rain or snow" ("45% chance of rain or snow"), because a chance often comes with no amount and could fall either way. The amount follows: rain in mm when it is 1 mm or more ("70% chance of rain, 3 mm"); snow in cm, plus its water in mm when that is 1 mm or more, so the amount penalty is always visible ("60% chance of snow, 1.5 cm (2 mm of water)"). With a chance under 30% but some rain or snow forecast, it reads "Some rain, 1.2 mm" or "Some snow, 0.4 cm".
 - Temperature: "feels like 3°C" (the coldest hour; the warmest when it is above 30°C).
 - Wind: "light wind" for gusts under 20 km/h, "breezy" for 20–39, "gusts to 45 km/h" from 40.
 - Darkness: "dark after 4:42 PM" when any part of the slot is after sunset.

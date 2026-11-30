@@ -43,6 +43,17 @@ describe("scoreSlot: points", () => {
     expect(r.reason).toBe("40% chance of snow, 0.6 cm, feels like -3°C, light wind");
   });
 
+  it("below freezing with no snowfall amount, a chance reads 'rain or snow'", () => {
+    expect(slot({ precipChance: 45, feelsMin: -12, feelsMax: -11 }).reason).toBe("45% chance of rain or snow, feels like -12°C, light wind");
+    expect(slot({ precipChance: 10, precipMm: 1.2, feelsMin: -5, feelsMax: -4 }).reason).toBe("Some rain or snow, 1.2 mm, feels like -5°C, light wind");
+  });
+
+  it("it stays 'rain' when any hour is at or above freezing, and 'snow' when snow is forecast", () => {
+    expect(slot({ precipChance: 45, feelsMin: -3, feelsMax: 1 }).reason).toMatch(/^45% chance of rain,/);
+    expect(slot({ precipChance: 45, feelsMin: -3, feelsMax: -0.4 }).reason).toMatch(/^45% chance of rain,/); // shows as 0°C
+    expect(slot({ precipChance: 45, snowCm: 0.2, maxSnowHourCm: 0.2, feelsMin: -12, feelsMax: -11 }).reason).toMatch(/^45% chance of snow,/);
+  });
+
   it("snow with 1 mm or more of water shows both, so the amount penalty is visible", () => {
     const r = slot({ precipChance: 60, snowCm: 1.5, maxSnowHourCm: 1, precipMm: 2, feelsMin: -3 });
     expect(r.score).toBe(100 - 40 - 10 - 15 - 10);
