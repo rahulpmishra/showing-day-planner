@@ -39,7 +39,13 @@ Pick a GTA city, see the next 7 days, and get the best times for a property show
 | `components/` | The screen: `Planner` (city, tabs, loading), `PlanView`, `SaveSheet`, `ShowingsView`, `States` |
 | `supabase/migrations/` | Tables, check constraints, grants |
 | `tests/` | Vitest, unit and integration |
+| `vercel.json` | The daily cron schedule for `/api/cron/refresh` |
+| `.vercelignore` | Keeps env files and local-only settings out of CLI deploy uploads |
 | `scripts/` | Smoke test, secret scanner, git pre-commit hook. Plain Node, no dependencies. |
+
+## Deploying
+
+Deploys are done with the Vercel CLI from this folder, not a Git connection: a push to GitHub does not deploy. Production reads its keys from the Vercel project's environment variables. After a deploy, run `/verify-live <url>`.
 
 ## Conventions
 
