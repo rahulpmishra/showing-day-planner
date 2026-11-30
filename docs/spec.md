@@ -94,7 +94,7 @@ Example: "Dry, feels like 3°C, light wind".
 
 - All upcoming slots in the week are sorted best to worst: Avoid slots last, then by score, highest first. Avoid slots are ordered the same way among themselves (by score, then sooner first), so the least bad one comes first. A tie goes to the sooner slot, because a nearer forecast is more reliable.
 - A slot's `rank` is its place in that whole-week ranking (1 = best time this week), not its place within its day.
-- Days are ranked by their best slot (ties go to the sooner day).
+- Days are ranked by the average score of their open slots, with an Avoid slot counting as 0. A tie goes to the sooner day. Today averages only the slots that haven't started; when none are left, today has no rank and its card says "No showing times left today." A day of four Great slots outranks a day with one perfect slot and three bad ones: the best single time is already the sign at the top, so the day rank says which day has room for several showings.
 - The screen shows "Best time in {city} this week" (the best slot that is not Avoid, as a sign, with the next two under it), then the 7 days in date order, each with its rank ("2nd best day") and its 4 slots. A "See all 28 times, best to worst" list shows the full ranking.
 - Bands are always shown as a word next to the colour, never colour alone.
 

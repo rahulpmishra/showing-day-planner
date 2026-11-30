@@ -135,11 +135,61 @@ describe("ranking", () => {
     expect(week.best[0]).toMatchObject({ date: DAY, slot: "14-16" });
   });
 
-  it("ranks days by their best slot, ties to the sooner day", () => {
-    expect(week.days.map((d) => d.rank)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  it("ranks days by the average of their slots, with Avoid counting as 0", () => {
+    // Tue (75, Avoid, 100, 100) averages 68.75; Wed (60, 100, 100, 100) 90; the rest 100, tied, so sooner first
+    expect(week.days.map((d) => d.rank)).toEqual([7, 6, 1, 2, 3, 4, 5]);
   });
 
-  it("a day whose best slot is worse ranks lower", () => {
+  // Gusts of 50 km/h everywhere make every slot 90 (Great), unless a test changes it.
+  const gusty = (hours: Record<string, object>) => makePayload({ start: DAY, sunset: "18:30", base: { gust: 50 }, hours });
+
+  it("one 100 and three Avoid slots rank below four 90s", () => {
+    const w = buildWeek(
+      gusty({
+        [`${DAY}T11`]: { gust: 10 }, [`${DAY}T12`]: { gust: 10 }, // Tue 10-12: 100
+        [`${DAY}T13`]: { code: 95 }, [`${DAY}T15`]: { code: 95 }, [`${DAY}T17`]: { code: 95 }, // the rest: Avoid
+      }),
+      at(DAY, 8),
+    );
+    expect(w.days[0].slots.map((s) => s.band)).toEqual(["Great", "Avoid", "Avoid", "Avoid"]);
+    expect(w.days[0].rank).toBe(7); // averages 25
+    expect(w.days[1].rank).toBe(1); // four 90s
+  });
+
+  it("today averages only the slots that haven't started", () => {
+    const w = buildWeek(
+      gusty({
+        [`${DAY}T11`]: { chance: 80 }, [`${DAY}T12`]: { chance: 80 }, // Tue 10-12: rainy, but already over at 3 PM
+        [`${DAY}T17`]: { gust: 10 }, [`${DAY}T18`]: { gust: 10 }, // Tue 4-6: 100, the one slot left
+      }),
+      at(DAY, 15),
+    );
+    expect(w.days[0].slots.map((s) => s.slot)).toEqual(["16-18"]);
+    expect(w.days[0].rank).toBe(1); // 100 beats every other day's 90
+  });
+
+  it("a tie goes to the sooner day", () => {
+    const w = buildWeek(
+      gusty({
+        ...Object.fromEntries([11, 12, 13, 14, 15, 16, 17, 18].map((h) => [`${DAY}T${h}`, { chance: 80 }])), // Tue: rain all day
+        "2026-12-03T11": { gust: 10 }, "2026-12-03T12": { gust: 10 }, // Thu 10-12: 100
+        "2026-12-03T17": { feels: -1 }, // Thu 4-6: 80, so Thu averages 90 too
+      }),
+      at(DAY, 8),
+    );
+    expect(w.days.find((d) => d.date === "2026-12-03")!.slots.map((s) => s.score)).toEqual([100, 90, 90, 80]);
+    // Wed (four 90s) and Thu (100, 90, 90, 80) both average 90: Wed is sooner, even though Thu has the 100
+    expect(w.days.map((d) => d.rank)).toEqual([7, 1, 2, 3, 4, 5, 6]);
+  });
+
+  it("a day with no slots left has no rank, and the other days still rank 1 to 6", () => {
+    const w = buildWeek(gusty({}), at(DAY, 16, 30));
+    expect(w.days[0].slots).toEqual([]);
+    expect(w.days[0].rank).toBeNull();
+    expect(w.days.slice(1).map((d) => d.rank)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it("a day whose slots are worse ranks lower", () => {
     const rainyTue = makePayload({
       start: DAY,
       sunset: "18:30",

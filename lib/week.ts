@@ -163,12 +163,15 @@ export function buildWeek(raw: OpenMeteoForecast, nowMs: number): Week {
   const ranked = days.flatMap((d) => d.slots).sort(compareSlots);
   ranked.forEach((s, i) => (s.rank = i + 1));
 
-  // A day ranks by its best slot.
-  const dayOrder = days.filter((d) => d.slots.length).sort((a, b) => bestRank(a) - bestRank(b));
+  // A day ranks by the average of its open slots, ties to the sooner day. A day with none left gets no rank.
+  const dayOrder = days
+    .filter((d) => d.slots.length > 0)
+    .sort((a, b) => dayAverage(b) - dayAverage(a) || a.date.localeCompare(b.date));
   dayOrder.forEach((d, i) => (d.rank = i + 1));
 
   return { days, ranked, best: ranked.filter((s) => s.band !== "Avoid").slice(0, BEST_COUNT) };
 }
 
-const bestRank = (d: DayView) => Math.min(...d.slots.map((s) => s.rank));
+// An Avoid slot counts as 0: its score says nothing about the hazard. Only called with at least one slot.
+const dayAverage = (d: DayView) => d.slots.reduce((sum, s) => sum + (s.band === "Avoid" ? 0 : s.score), 0) / d.slots.length;
 
