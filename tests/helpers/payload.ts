@@ -4,11 +4,11 @@ import { addDays, torontoParts } from "@/lib/time";
 
 export type HourValues = {
   chance?: number | null;
-  mm?: number;
-  snow?: number;
-  feels?: number;
-  gust?: number;
-  code?: number;
+  mm?: number | null;
+  snow?: number | null;
+  feels?: number | null;
+  gust?: number | null;
+  code?: number | null;
 };
 
 const BASE = { chance: 0, mm: 0, snow: 0, feels: 5, gust: 10, code: 0 };
@@ -39,11 +39,11 @@ export function makePayload(opts: {
   const hourly = {
     time: [] as number[],
     precipitation_probability: [] as (number | null)[],
-    precipitation: [] as number[],
-    snowfall: [] as number[],
-    apparent_temperature: [] as number[],
-    wind_gusts_10m: [] as number[],
-    weather_code: [] as number[],
+    precipitation: [] as (number | null)[],
+    snowfall: [] as (number | null)[],
+    apparent_temperature: [] as (number | null)[],
+    wind_gusts_10m: [] as (number | null)[],
+    weather_code: [] as (number | null)[],
   };
   for (let ms = torontoToUtc(opts.start, 0); torontoParts(ms).date < end; ms += 3_600_000) {
     const p = torontoParts(ms);

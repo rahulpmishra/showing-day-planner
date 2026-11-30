@@ -34,6 +34,7 @@ Brampton, Mississauga, Toronto, Vaughan, Oakville, Milton. Coordinates are hard-
   `10-12` (10 AM–12 PM), `12-14` (12–2 PM), `14-16` (2–4 PM), `16-18` (4–6 PM).
 - The week is today plus the next 6 days, by the Toronto calendar.
 - Slots today that have already started are not shown or ranked.
+- A slot is also left out when the forecast is missing any value it needs for any of its hours (rain chance, rain, snow, gusts, feels-like or weather code). A missing number is not good weather: read as 0 it would show "Dry". A saved showing in such a slot shows "Current forecast unavailable", and booking it fails like a missing forecast. A future day with no slot left to rate says "The forecast is missing values for this day, so its times can't be rated."
 - Days 5–7 carry an "Early look" tag: forecasts that far out still change, so the agent should check again.
 
 ## Toronto time

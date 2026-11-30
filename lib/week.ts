@@ -113,12 +113,35 @@ function slotWeather(p: Parsed, date: string, slot: { start: number; end: number
   };
 }
 
-// Rate one slot (used when booking a showing and when re-checking it). Null if the forecast doesn't cover it.
+// A slot is only rated when every value it needs is there. A missing number is not good weather:
+// read as 0 it would turn "no rain chance given" into "Dry", and a slot nobody can rate could become the best time.
+function hasEveryValue(p: Parsed, date: string, slot: { start: number; end: number }): boolean {
+  const h = p.raw.hourly;
+  const at = (hours: number[]) => hours.map((hr) => p.hourIndex.get(hourKey(date, hr)));
+  const preceding = at(range(slot.start + 1, slot.end));
+  const instant = at(range(slot.start, slot.end - 1));
+  const touching = at(range(slot.start, slot.end));
+  const complete = (series: Series, hours: (number | undefined)[]) =>
+    hours.every((i) => i !== undefined && typeof series[i] === "number");
+
+  const hourBefore = [h.precipitation_probability, h.precipitation, h.snowfall, h.wind_gusts_10m];
+  if (!hourBefore.every((series) => complete(series, preceding))) return false;
+  if (!complete(h.apparent_temperature, instant)) return false;
+  return complete(h.weather_code, touching);
+}
+
+function rateable(p: Parsed, date: string, slot: { start: number; end: number }): Rating | null {
+  if (!hasEveryValue(p, date, slot)) return null;
+  const w = slotWeather(p, date, slot);
+  return w ? scoreSlot(w) : null;
+}
+
+// Rate one slot (used when booking a showing and when re-checking it).
+// Null if the forecast doesn't cover it or is missing a value it needs.
 export function rateSlot(raw: OpenMeteoForecast, date: string, slotId: string): Rating | null {
   const slot = findSlot(slotId);
   if (!slot) return null;
-  const w = slotWeather(parse(raw), date, slot);
-  return w ? scoreSlot(w) : null;
+  return rateable(parse(raw), date, slot);
 }
 
 // Best first: anything but Avoid, then higher score, then the sooner slot.
@@ -141,8 +164,8 @@ export function buildWeek(raw: OpenMeteoForecast, nowMs: number): Week {
     const slots: SlotView[] = [];
     for (const slot of SLOTS) {
       if (hasStarted(date, slot, now)) continue;
-      const w = slotWeather(p, date, slot);
-      if (w) slots.push({ date, slot: slot.id, label: slot.label, rank: 0, ...scoreSlot(w) });
+      const rating = rateable(p, date, slot);
+      if (rating) slots.push({ date, slot: slot.id, label: slot.label, rank: 0, ...rating });
     }
     days.push({
       date,

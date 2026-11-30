@@ -42,9 +42,31 @@ describe("which forecast hours belong to a slot", () => {
     expect(slotOf(week, DAY, "10-12")!.reason).toBe("60% chance of rain, 1.2 mm, feels like 5°C, gusts to 45 km/h");
   });
 
-  it("treats a missing rain chance as no information, not as an error", () => {
+  // A missing number is not good weather: a slot nobody can rate is left out, never shown as "Dry".
+  it.each([
+    ["rain chance", { chance: null }],
+    ["rain amount", { mm: null }],
+    ["snowfall", { snow: null }],
+    ["gusts", { gust: null }],
+    ["feels-like", { feels: null }],
+    ["weather code", { code: null }],
+  ])("leaves a slot out when one of its hours has no %s", (_, missing) => {
+    const week = buildWeek(makePayload({ start: DAY, hours: { [`${DAY}T11`]: missing } }), at(DAY, 8));
+    expect(slotOf(week, DAY, "10-12")).toBeUndefined();
+    expect(week.days[0].slots.map((s) => s.slot)).toEqual(["12-14", "14-16", "16-18"]);
+    expect(week.ranked.some((s) => s.date === DAY && s.slot === "10-12")).toBe(false);
+    expect(rateSlot(makePayload({ start: DAY, hours: { [`${DAY}T11`]: missing } }), DAY, "10-12")).toBeNull();
+  });
+
+  it("a day with no values at all has no slots and no rank, and nothing crashes", () => {
     const week = buildWeek(makePayload({ start: DAY, base: { chance: null } }), at(DAY, 8));
-    expect(slotOf(week, DAY, "10-12")!.reason).toMatch(/^Dry/);
+    expect(week.days.every((d) => d.slots.length === 0 && d.rank === null)).toBe(true);
+    expect(week.best).toEqual([]);
+  });
+
+  it("the day summary still shows what it has when one hour is missing", () => {
+    const week = buildWeek(makePayload({ start: DAY, hours: { [`${DAY}T15`]: { chance: 60, gust: null } } }), at(DAY, 8));
+    expect(week.days[0]).toMatchObject({ precip_chance: 60, gust_max: 10 });
   });
 });
 

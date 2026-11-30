@@ -60,8 +60,8 @@ export default function PlanView({ forecast, onPick }: Props) {
         <h2 id="week-heading" className="section-title">
           The week
         </h2>
-        {days.map((d) => (
-          <DayRow key={d.date} day={d} onPick={onPick} />
+        {days.map((d, i) => (
+          <DayRow key={d.date} day={d} isToday={i === 0} onPick={onPick} />
         ))}
       </section>
 
@@ -81,7 +81,7 @@ export default function PlanView({ forecast, onPick }: Props) {
   );
 }
 
-function DayRow({ day, onPick }: { day: DayView; onPick?: Props["onPick"] }) {
+function DayRow({ day, isToday, onPick }: { day: DayView; isToday: boolean; onPick?: Props["onPick"] }) {
   // Rain and wind cover the showing hours only (see lib/week.ts); the high and low are the whole day.
   const amount =
     day.snow_cm ? `${day.snow_cm} cm of snow` : day.precip_mm !== null && day.precip_mm >= 1 ? `${day.precip_mm} mm of rain` : null;
@@ -116,7 +116,9 @@ function DayRow({ day, onPick }: { day: DayView; onPick?: Props["onPick"] }) {
           })}
         </ul>
       ) : (
-        <p className="quiet">No showing times left today.</p>
+        <p className="quiet">
+          {isToday ? "No showing times left today." : "The forecast is missing values for this day, so its times can't be rated."}
+        </p>
       )}
     </article>
   );
