@@ -60,7 +60,15 @@ export default function SaveSheet({ slot, city, onClose, onSaved }: Props) {
 
   return (
     <dialog ref={dialog} className="sheet" onClose={onClose} aria-labelledby="sheet-title">
-      <form action={save} noValidate>
+      {/* A plain submit handler, not a form action: React would hold "Saving…" back until the save
+          finished and then clear the form, so the button never locked and a rejected save lost the address. */}
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save(new FormData(e.currentTarget));
+        }}
+      >
         <h2 id="sheet-title">Book a showing</h2>
         <p className="sheet-when">
           {dayLabel(slot.date)}, {slot.label} in {city.name}
