@@ -34,7 +34,7 @@ Brampton, Mississauga, Toronto, Vaughan, Oakville, Milton. Coordinates are hard-
   `10-12` (10 AM–12 PM), `12-14` (12–2 PM), `14-16` (2–4 PM), `16-18` (4–6 PM).
 - The week is today plus the next 6 days, by the Toronto calendar.
 - Slots today that have already started are not shown or ranked.
-- A slot is also left out when the forecast is missing any value it needs for any of its hours (rain chance, rain, snow, gusts, feels-like or weather code). A missing number is not good weather: read as 0 it would show "Dry". A saved showing in such a slot shows "Current forecast unavailable", and booking it fails like a missing forecast. A future day with no slot left to rate says "The forecast is missing values for this day, so its times can't be rated."
+- A slot is also left out when the forecast is missing any value it needs for any of its hours (rain chance, rain, snow, gusts, feels-like or weather code), or the day's sunset (without it nobody knows how dark the slot is). A missing number is not good weather: read as 0 it would show "Dry". A saved showing in such a slot shows "Current forecast unavailable", and booking it fails like a missing forecast. Each day reports how many open slots were left out (`unrated`). A day with none left to rate says "The forecast is missing values for this day, so its times can't be rated."; a day with some says "2 times are left out because the forecast is missing values." If nothing in the week can be rated, the top says "The forecast is missing values, so no times can be rated right now." instead of the weather-warning message.
 - Days 5–7 carry an "Early look" tag: forecasts that far out still change, so the agent should check again.
 
 ## Toronto time
@@ -166,7 +166,7 @@ The browser only calls these routes. JSON in and out. Success bodies are `{ "dat
   "days": [
     { "date": "2026-12-01", "label": "Tue Dec 1", "early_look": false, "rank": 2,
       "sunset": "4:42 PM", "high": 3, "low": -2, "precip_chance": 40, "precip_mm": 1.2,
-      "snow_cm": 0, "gust_max": 35,
+      "snow_cm": 0, "gust_max": 35, "unrated": 0,
       "slots": [
         { "date": "2026-12-01", "slot": "10-12", "label": "10 AM–12 PM", "rank": 1,
           "score": 90, "band": "Great", "reason": "Dry, feels like 3°C, light wind", "hazard": null }

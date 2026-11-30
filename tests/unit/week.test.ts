@@ -55,7 +55,22 @@ describe("which forecast hours belong to a slot", () => {
     expect(slotOf(week, DAY, "10-12")).toBeUndefined();
     expect(week.days[0].slots.map((s) => s.slot)).toEqual(["12-14", "14-16", "16-18"]);
     expect(week.ranked.some((s) => s.date === DAY && s.slot === "10-12")).toBe(false);
+    expect(week.days[0].unrated).toBe(1);
     expect(rateSlot(makePayload({ start: DAY, hours: { [`${DAY}T11`]: missing } }), DAY, "10-12")).toBeNull();
+  });
+
+  it("a missing sunset is missing too: without it nobody knows how dark 4-6 PM is", () => {
+    const payload = makePayload({ start: DAY });
+    (payload.daily.sunset as (number | null)[])[1] = null; // Wednesday
+    const week = buildWeek(payload, at(DAY, 8));
+    expect(week.days[1].slots).toEqual([]);
+    expect(week.days[1]).toMatchObject({ unrated: 4, rank: null, sunset: null });
+    expect(week.days[0].slots).toHaveLength(4);
+  });
+
+  it("slots that have started don't count as unrated", () => {
+    const week = buildWeek(makePayload({ start: DAY }), at(DAY, 16, 30));
+    expect(week.days[0]).toMatchObject({ slots: [], unrated: 0 });
   });
 
   it("a day with no values at all has no slots and no rank, and nothing crashes", () => {

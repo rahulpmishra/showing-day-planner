@@ -40,6 +40,7 @@ export type DayView = {
   snow_cm: number | null;
   gust_max: number | null;
   slots: SlotView[];
+  unrated: number; // open slots left out because the forecast is missing a value they need
 };
 
 export type Week = { days: DayView[]; ranked: SlotView[]; best: SlotView[] };
@@ -134,6 +135,10 @@ function hasEveryValue(p: Parsed, date: string, slot: { start: number; end: numb
   const complete = (series: Series, hours: (number | undefined)[]) =>
     hours.every((i) => i !== undefined && typeof series[i] === "number");
 
+  // Without the day's sunset nobody knows how much of the slot is dark.
+  const d = p.dayIndex.get(date);
+  if (d === undefined || typeof p.raw.daily.sunset[d] !== "number") return false;
+
   const hourBefore = [h.precipitation_probability, h.precipitation, h.snowfall, h.wind_gusts_10m];
   if (!hourBefore.every((series) => complete(series, preceding))) return false;
   if (!complete(h.apparent_temperature, instant)) return false;
@@ -172,10 +177,12 @@ export function buildWeek(raw: OpenMeteoForecast, nowMs: number): Week {
     if (d === undefined) continue;
     const daytime = slotWeather(p, date, SHOWING_HOURS);
     const slots: SlotView[] = [];
+    let unrated = 0;
     for (const slot of SLOTS) {
       if (hasStarted(date, slot, now)) continue;
       const rating = rateable(p, date, slot);
       if (rating) slots.push({ date, slot: slot.id, label: slot.label, rank: 0, ...rating });
+      else unrated++;
     }
     days.push({
       date,
@@ -190,6 +197,7 @@ export function buildWeek(raw: OpenMeteoForecast, nowMs: number): Week {
       snow_cm: round(daytime?.snowCm, 1),
       gust_max: round(daytime?.gustMax),
       slots,
+      unrated,
     });
   }
 

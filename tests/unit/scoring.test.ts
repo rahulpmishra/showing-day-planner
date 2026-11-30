@@ -54,6 +54,10 @@ describe("scoreSlot: points", () => {
     expect(slot({ precipChance: 45, snowCm: 0.2, maxSnowHourCm: 0.2, feelsMin: -12, feelsMax: -11 }).reason).toMatch(/^45% chance of snow,/);
   });
 
+  it("a trace of snow that rounds to 0 cm is no snow: no penalty, and it reads 'Dry'", () => {
+    expect(slot({ snowCm: 0.04, maxSnowHourCm: 0.04 })).toMatchObject({ score: 100, reason: "Dry, feels like 12°C, light wind" });
+  });
+
   it("snow with 1 mm or more of water shows both, so the amount penalty is visible", () => {
     const r = slot({ precipChance: 60, snowCm: 1.5, maxSnowHourCm: 1, precipMm: 2, feelsMin: -3 });
     expect(r.score).toBe(100 - 40 - 10 - 15 - 10);

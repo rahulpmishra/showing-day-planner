@@ -171,6 +171,13 @@ describe("createShowing", () => {
     expect(fake.created_at).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
   });
 
+  it("refuses to save a slot the forecast can't rate because a value is missing", async () => {
+    const { store, inserted } = fakeStore([]);
+    const gap = forecast(makePayload({ start: "2026-12-01", sunset: "18:30", hours: { "2026-12-03T13": { chance: null } } }));
+    await expect(createShowing(input, { store, forecastFor: async () => gap, now: NOW })).rejects.toThrow("weather_unavailable");
+    expect(inserted).toHaveLength(0);
+  });
+
   it("refuses to save when there is no forecast to rate the slot against", async () => {
     const { store, inserted } = fakeStore([]);
     await expect(createShowing(input, { store, forecastFor: async () => null, now: NOW })).rejects.toThrow("weather_unavailable");

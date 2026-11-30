@@ -48,6 +48,8 @@ export default function PlanView({ forecast, onPick }: Props) {
               </ol>
             )}
           </>
+        ) : forecast.ranked.length === 0 ? (
+          <p className="problem">The forecast is missing values, so no times can be rated right now. Try again later.</p>
         ) : (
           <p className="problem">
             Every slot this week has a weather warning (freezing rain, a storm or heavy snow). Check the days below and
@@ -63,8 +65,8 @@ export default function PlanView({ forecast, onPick }: Props) {
         {days.some((d) => d.early_look) && (
           <p className="quiet">&ldquo;Early look&rdquo; marks days 5 to 7: forecasts that far out often change, so check again closer to the day.</p>
         )}
-        {days.map((d, i) => (
-          <DayRow key={d.date} day={d} isToday={i === 0} onPick={onPick} />
+        {days.map((d) => (
+          <DayRow key={d.date} day={d} onPick={onPick} />
         ))}
       </section>
 
@@ -84,7 +86,7 @@ export default function PlanView({ forecast, onPick }: Props) {
   );
 }
 
-function DayRow({ day, isToday, onPick }: { day: DayView; isToday: boolean; onPick?: Props["onPick"] }) {
+function DayRow({ day, onPick }: { day: DayView; onPick?: Props["onPick"] }) {
   // Rain and wind cover the showing hours only (see lib/week.ts); the high and low are the whole day.
   // Snow in cm; when there's also 1 mm or more of water, both show, as in the slot reasons,
   // so a trace of morning snow can't hide an afternoon of rain.
@@ -112,6 +114,11 @@ function DayRow({ day, isToday, onPick }: { day: DayView; isToday: boolean; onPi
         {day.early_look && <EarlyLook />}
       </header>
       <p className="day-facts">{facts.join(" ")}</p>
+      {day.slots.length > 0 && day.unrated > 0 && (
+        <p className="quiet">
+          {day.unrated === 1 ? "1 time is" : `${day.unrated} times are`} left out because the forecast is missing values.
+        </p>
+      )}
       {day.slots.length ? (
         <ul className="slots">
           {SLOTS.map((slot) => {
@@ -125,7 +132,7 @@ function DayRow({ day, isToday, onPick }: { day: DayView; isToday: boolean; onPi
         </ul>
       ) : (
         <p className="quiet">
-          {isToday ? "No showing times left today." : "The forecast is missing values for this day, so its times can't be rated."}
+          {day.unrated > 0 ? "The forecast is missing values for this day, so its times can't be rated." : "No showing times left today."}
         </p>
       )}
     </article>
