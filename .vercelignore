@@ -1,0 +1,6 @@
+# never upload local secrets with a CLI deploy; production reads its keys from Vercel's environment variables
+.env*
+!.env.example
+.next
+node_modules
+coverage
