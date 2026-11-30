@@ -27,7 +27,11 @@ export function torontoParts(ms: number): TorontoParts {
 
 // "4:42 PM"
 export function formatClock(ms: number): string {
-  return clockFormat.format(ms).replace(/ /g, " ");
+  // Some versions of Intl (in Node and in browsers) put a narrow no-break space between "4:42" and "PM"
+  // (character U+202F, invisible in an editor); others use a normal space.
+  // Swap it for an ordinary space so the text is the same everywhere.
+  const NARROW_SPACE = "\u202f";
+  return clockFormat.format(ms).replaceAll(NARROW_SPACE, " ");
 }
 
 // "Tue Dec 1"

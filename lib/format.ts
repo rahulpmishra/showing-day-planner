@@ -12,7 +12,11 @@ export function ago(iso: string, now = Date.now()): string {
 
 // 1 -> "1st", 2 -> "2nd", 11 -> "11th"
 export function ordinal(n: number): string {
-  const s = ["th", "st", "nd", "rd"];
-  const v = n % 100;
-  return n + (s[(v - 20) % 10] || s[v] || s[0]);
+  const lastTwo = n % 100;
+  if (lastTwo >= 11 && lastTwo <= 13) return `${n}th`; // 11th, 12th, 13th, not 11st
+  const last = n % 10;
+  if (last === 1) return `${n}st`;
+  if (last === 2) return `${n}nd`;
+  if (last === 3) return `${n}rd`;
+  return `${n}th`;
 }

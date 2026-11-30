@@ -49,9 +49,12 @@ export default function SaveSheet({ slot, city, onClose, onSaved }: Props) {
       }
       const details: { field: string; message: string }[] = body?.error?.details ?? [];
       setErrors(Object.fromEntries(details.map((d) => [d.field, d.message])));
-      // Problems with fields the form doesn't show (date, slot, city) go in the general message.
-      const hidden = details.filter((d) => !["address", "agent_name"].includes(d.field)).map((d) => d.message);
-      setProblem(hidden.join(" ") || (details.length ? null : body?.error?.message ?? "The showing wasn't saved. Please try again."));
+      // Problems with the two fields on the form show under them (above). Problems with the rest
+      // (date, slot, city) go in one message at the bottom. No details at all: show the server's message.
+      const onForm = ["address", "agent_name"];
+      const others = details.filter((d) => !onForm.includes(d.field)).map((d) => d.message);
+      if (others.length > 0) setProblem(others.join(" "));
+      else if (details.length === 0) setProblem(body?.error?.message ?? "The showing wasn't saved. Please try again.");
     } catch {
       setProblem("We can't reach the planner. Check your connection and try again.");
     } finally {

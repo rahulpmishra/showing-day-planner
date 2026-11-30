@@ -111,8 +111,14 @@ export async function listShowings({ store = supabaseShowings, forecastFor = (c)
 
   // One forecast per city, however many showings it has.
   const cities = [...new Set(rows.map((r) => r.city))];
-  const forecasts = new Map(await Promise.all(cities.map(async (c) => [c, await forecastFor(c)] as const)));
-  const weeks = new Map(cities.map((c) => [c, forecasts.get(c) ? buildWeek(forecasts.get(c)!.payload, now) : null]));
+  const fetched = await Promise.all(cities.map((city) => forecastFor(city))); // all cities at the same time
+  const forecasts = new Map<CityId, ForecastResult | null>();
+  const weeks = new Map<CityId, Week | null>();
+  cities.forEach((city, i) => {
+    const forecast = fetched[i];
+    forecasts.set(city, forecast);
+    weeks.set(city, forecast ? buildWeek(forecast.payload, now) : null);
+  });
 
   const views = rows.map((r) => toView(r, forecasts.get(r.city) ?? null, weeks.get(r.city) ?? null));
   // Turned-bad first, then soonest first (the store already returns them by date and slot).

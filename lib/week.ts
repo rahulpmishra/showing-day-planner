@@ -69,9 +69,19 @@ function parse(raw: OpenMeteoForecast): Parsed {
 const nums = (xs: (number | null | undefined)[]) => xs.filter((x): x is number => typeof x === "number");
 const max = (xs: number[]) => (xs.length ? Math.max(...xs) : null);
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
-const round = (x: number | null | undefined, digits = 0) =>
-  typeof x === "number" ? Math.round(x * 10 ** digits) / 10 ** digits || 0 : null;
-const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+// Round to `digits` decimal places. A missing value stays missing (null).
+function round(x: number | null | undefined, digits = 0): number | null {
+  if (typeof x !== "number") return null;
+  const factor = 10 ** digits; // 1 for whole numbers, 10 for one decimal place
+  return Math.round(x * factor) / factor || 0; // "|| 0" turns -0 into 0
+}
+
+// The whole hours from one to another, both included: range(10, 12) is [10, 11, 12].
+function range(from: number, to: number): number[] {
+  const hours: number[] = [];
+  for (let h = from; h <= to; h++) hours.push(h);
+  return hours;
+}
 
 // Reduce the hourly forecast to one slot's numbers.
 // Open-Meteo's rain, rain chance, snow and gusts at hour H cover the hour before H;
