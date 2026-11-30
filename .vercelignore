@@ -4,3 +4,5 @@
 .next
 node_modules
 coverage
+# machine-local npm settings (Windows shell path); Vercel builds on Linux
+.npmrc
