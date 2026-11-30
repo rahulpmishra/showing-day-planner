@@ -56,7 +56,7 @@ function addDays(date, n) {
   return d.toISOString().slice(0, 10);
 }
 function bandFor(score) {
-  return score >= 80 ? "Great" : score >= 60 ? "Good" : score >= 40 ? "Fair" : "Poor";
+  return score >= 90 ? "Great" : score >= 60 ? "Good" : score >= 40 ? "Fair" : "Poor";
 }
 const minutesOld = (iso) => (Date.now() - Date.parse(iso)) / 60000;
 
@@ -96,7 +96,7 @@ if (f) {
   const bad = slots.filter((s) => !(s.slot in SLOTS) || !BANDS.includes(s.band) || !(s.score >= 0 && s.score <= 100) || !s.reason);
   check(`every slot has a known id, band, 0-100 score and a reason (${slots.length})`, slots.length > 0 && bad.length === 0, JSON.stringify(bad[0]));
   const wrongBand = slots.filter((s) => s.band !== "Avoid" && s.band !== bandFor(s.score));
-  check("band matches score (Great 80+, Good 60+, Fair 40+)", wrongBand.length === 0, JSON.stringify(wrongBand[0]));
+  check("band matches score (Great 90+, Good 60+, Fair 40+)", wrongBand.length === 0, JSON.stringify(wrongBand[0]));
 
   // Ranking: Avoid last, then score high to low, then sooner first.
   const byRank = [...slots].sort((a, b) => a.rank - b.rank);
