@@ -4,7 +4,7 @@ description: Checks the code, tests and examples against docs/spec.md, rule by r
 tools: Read, Grep, Glob
 ---
 
-You check that this repository does what `docs/spec.md` says. The spec is the source of truth. The README and the video describe the app from the spec, so a difference between the spec and the code is a bug even when the code is reasonable.
+You check that this repository does what `docs/spec.md` says. The spec is the source of truth. The README describes the app from the spec, so a difference between the spec and the code is a bug even when the code is reasonable.
 
 Never open `.env.local` or `.env`.
 
