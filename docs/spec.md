@@ -77,7 +77,7 @@ The score never goes below 0.
 **Hard stops.** The slot is **Avoid**, whatever its score, if any of these appear:
 - freezing drizzle or freezing rain (WMO codes 56, 57, 66, 67),
 - thunderstorm (95, 96, 99),
-- heavy snow (75, 86), or 2 cm or more of snow in any one hour.
+- heavy snow (75, 86), or 2 cm or more of snow in any one hour (rounded to 0.1 cm, like every other rule).
 
 **Why these rules.** Rain chance weighs most: it is what keeps visitors home and brings mud onto floors. Even a 30–49% chance costs enough (25) that the slot can be Good at best: "44% chance of rain" should never read as Great. Amount and snow add to that. Cold and wind matter at the door and on the walk from the car, but nearly every December day in the GTA is cold, so they separate days without swamping rain. A showing after dark loses curb appeal and photos; Toronto's sunset is around 4:40 PM in December, so the 4–6 PM slot usually pays for it. Freezing rain, storms and heavy snow are safety problems (steps, driveways, roads), so no other good number can rescue them.
 
@@ -87,7 +87,7 @@ The score never goes below 0.
 - Temperature: "feels like 3°C" (the coldest hour; the warmest when it is above 30°C).
 - Wind: "light wind" for gusts under 20 km/h, "breezy" for 20–39, "gusts to 45 km/h" from 40.
 - Darkness: "dark after 4:42 PM" when any part of the slot is after sunset.
-- Avoid: "Avoid: freezing rain expected." (or freezing drizzle, thunderstorm, heavy snow), followed by the usual details.
+- Avoid: "Avoid: freezing rain expected." (or freezing drizzle, thunderstorm, heavy snow), followed by the usual details. "Dry" is left out of an Avoid reason, so it never reads "freezing rain expected. Dry": the text goes straight on to "Feels like…".
 
 Example: "Dry, feels like 3°C, light wind".
 
@@ -181,7 +181,7 @@ The browser only calls these routes. JSON in and out. Success bodies are `{ "dat
 
 ### GET /api/showings
 
-`200`: `{ "data": [ { "id", "city", "address", "date", "slot", "agent_name", "created_at", "booked": { "score", "band", "reason" }, "now": { "score", "band", "reason" } | null, "status": "turned_bad" | "slightly_worse" | "ok" | "unknown", "alternative": { "date", "slot", "score", "band", "reason" } | null } ] }`
+`200`: `{ "data": [ { "id", "city", "address", "date", "slot", "agent_name", "created_at", "booked": { "score", "band", "reason" }, "now": { "score", "band", "reason", "fetched_at", "stale" } | null, "status": "turned_bad" | "slightly_worse" | "ok" | "unknown", "alternative": { "date", "slot", "score", "band", "reason" } | null } ] }`
 
 ### POST /api/showings
 
@@ -197,7 +197,7 @@ Called once a day by Vercel Cron (`vercel.json`, schedule `0 10 * * *`: Vercel H
 - Plan: "Best time in {city} this week" (the top 3), then the 7 day cards. Each card shows high and low, then the rain chance, rain or snow amount and strongest gust between 10 AM and 6 PM (overnight weather doesn't matter for a showing), sunset, an "Early look" tag on days 5–7, and its 4 slots with band and reason. Tapping a slot opens the save form, already filled with city, date and slot.
 - Save form: address and agent name, then Save. The button locks while saving, so a second tap sends nothing. A rejected save keeps what was typed and marks the fields to fix. The phone remembers the agent name and the last city (browser storage only). If the browser blocks site storage, nothing is remembered and the app works as normal.
 - A tab that comes back after 10 minutes or more in the background loads the week, or the showings list, again, so slots that have started drop off. A quick switch to another app doesn't reload, and neither does coming back to an open save form.
-- Showings: turned-bad ones first with a red flag, then the rest. Booked vs now on each, plus the alternative where there is one.
+- Showings: turned-bad ones first with a red flag, then the rest. Booked vs now on each, plus the alternative where there is one. When the forecast behind "now" is older than 60 minutes (the weather service is down), the label says so: "Now (forecast saved 3 h ago)".
 - States: a skeleton while loading; a yellow notice when the forecast is stale; a plain message with "Try again" when the weather can't be loaded; "No showings planned yet" with a pointer to the Plan tab when the list is empty. Never a blank page.
 - Footer: "Weather data by Open-Meteo.com" with a link (required by its CC BY 4.0 licence).
 

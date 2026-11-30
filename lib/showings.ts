@@ -28,7 +28,8 @@ type Summary = Pick<Rating, "score" | "band" | "reason">;
 
 export type ShowingView = Omit<ShowingRow, "booked_score" | "booked_band" | "booked_reason"> & {
   booked: Summary;
-  now: Summary | null;
+  // fetched_at: when the forecast behind "now" was saved; stale: older than the cache's 60 minutes
+  now: (Summary & { fetched_at: string; stale: boolean }) | null;
   status: Status;
   alternative: (Summary & { date: string; slot: SlotId }) | null;
   example?: true; // the ?demo=turned-bad card: never stored, labelled on screen
@@ -55,7 +56,7 @@ export function statusFor(booked: Band, now: Band | null): Status {
 const summary = (r: Rating): Summary => ({ score: r.score, band: r.band, reason: r.reason });
 
 function toView(row: ShowingRow, forecast: ForecastResult | null, week: Week | null): ShowingView {
-  const { booked_score, booked_band, booked_reason, ...rest } = row;
+  const { booked_score, booked_band, booked_reason } = row;
   // Band the booked score with today's rules, so a rule change alone never makes a showing look worse.
   // Avoid comes from a hazard, not the score, so it stays as saved.
   const bookedBand = booked_band === "Avoid" ? "Avoid" : bandFor(booked_score);
@@ -63,10 +64,18 @@ function toView(row: ShowingRow, forecast: ForecastResult | null, week: Week | n
   const status = statusFor(bookedBand, nowRating?.band ?? null);
   // The best Good-or-Great slot in the same city this week (cut first if time ran short).
   const better = status === "turned_bad" ? week?.ranked.find((s) => s.band === "Great" || s.band === "Good") : undefined;
+  // Fields listed one by one, in one fixed order, with the time in one format ("…Z"). A real save and the
+  // honeypot's fake one then look identical, whatever order and format the database returns.
   return {
-    ...rest,
+    id: row.id,
+    city: row.city,
+    address: row.address,
+    date: row.date,
+    slot: row.slot,
+    agent_name: row.agent_name,
+    created_at: new Date(row.created_at).toISOString(),
     booked: { score: booked_score, band: bookedBand, reason: booked_reason },
-    now: nowRating ? summary(nowRating) : null,
+    now: nowRating && forecast ? { ...summary(nowRating), fetched_at: forecast.fetched_at, stale: forecast.stale } : null,
     status,
     alternative: better ? { date: better.date, slot: better.slot, ...summary(better) } : null,
   };

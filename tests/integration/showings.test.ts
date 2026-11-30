@@ -51,7 +51,9 @@ describe("POST /api/showings", () => {
     const trap = { ...good, address: "9 Honeypot Rd (automated test)", website: "http://spam.example" };
     const r = await post(trap);
     expect(r.status).toBe(201);
-    expect(Object.keys(r.body.data).sort()).toEqual(Object.keys((await post(good)).body.data).sort());
+    const real = (await post(good)).body.data;
+    expect(Object.keys(r.body.data)).toEqual(Object.keys(real)); // same order, not just the same names
+    expect(real.created_at.endsWith("Z") && r.body.data.created_at.endsWith("Z")).toBe(true);
     expect(r.body.data).toMatchObject({ address: trap.address, city: "milton", status: "ok" });
     expect((await testRows()).some((row) => row.address === trap.address)).toBe(false);
   });

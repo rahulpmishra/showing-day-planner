@@ -80,6 +80,12 @@ export function scoreSlot(w: SlotWeather): Rating {
   let score: number = T.start;
   const parts: string[] = [];
 
+  // Hard stops first, so the text can leave out "Dry" when there's a hazard: the hazard's code can sit on
+  // an hour whose rain isn't in the slot's chance or amount. Snow per hour is rounded like every other rule.
+  const hazard =
+    HAZARDS.find((h) => w.codes.some((c) => (h.codes as readonly number[]).includes(c)))?.name ??
+    (round1(w.maxSnowHourCm) >= T.heavySnowCmPerHour ? "heavy snow" : null);
+
   // precipitation
   // A chance often comes with no amount. With every hour feeling below freezing it may well fall as snow.
   const freezing = feelsMax !== null && feelsMax < 0;
@@ -93,8 +99,9 @@ export function scoreSlot(w: SlotWeather): Rating {
   if (snow > 0) score -= T.snow.points;
   // Snow is named in cm; when it also carries 1 mm or more of water, both show, so that penalty is visible too.
   const amount = snow > 0 ? (wet ? `${snow} cm (${mm} mm of water)` : `${snow} cm`) : wet ? `${mm} mm` : null;
-  if (!chanceRule && !amount) parts.push("Dry");
-  else parts.push([chanceRule ? `${chance}% chance of ${what}` : `Some ${what}`, amount].filter(Boolean).join(", "));
+  if (!chanceRule && !amount) {
+    if (!hazard) parts.push("Dry");
+  } else parts.push([chanceRule ? `${chance}% chance of ${what}` : `Some ${what}`, amount].filter(Boolean).join(", "));
 
   // feels-like: the warmest hour when it's hot, otherwise the coldest
   if (feelsMax !== null && feelsMax > T.heat.above) {
@@ -123,11 +130,9 @@ export function scoreSlot(w: SlotWeather): Rating {
   }
 
   score = Math.max(0, score);
-  const details = parts.join(", ");
+  const joined = parts.join(", ");
+  const details = joined.charAt(0).toUpperCase() + joined.slice(1); // "feels like..." starts the text when "Dry" is left out
 
-  const hazard =
-    HAZARDS.find((h) => w.codes.some((c) => (h.codes as readonly number[]).includes(c)))?.name ??
-    (w.maxSnowHourCm >= T.heavySnowCmPerHour ? "heavy snow" : null);
   if (hazard) return { score, band: "Avoid", reason: `Avoid: ${hazard} expected. ${details}`, hazard };
 
   return { score, band: bandFor(score), reason: details, hazard: null };

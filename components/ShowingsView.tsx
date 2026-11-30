@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { findCity, type CityId } from "@/lib/cities";
 import type { ShowingView } from "@/lib/showings";
+import { ago } from "@/lib/format";
 import { findSlot } from "@/lib/slots";
 import { dayLabel } from "@/lib/time";
 import { useComeBack } from "./browser";
@@ -91,7 +92,7 @@ export default function ShowingsView({ onPlan, city }: { onPlan: () => void; cit
                 </dd>
               </div>
               <div>
-                <dt>Now</dt>
+                <dt>{s.now?.stale ? `Now (forecast saved ${ago(s.now.fetched_at)})` : "Now"}</dt>
                 <dd>{s.now ? <><Band band={s.now.band} /> {s.now.reason}</> : "Current forecast unavailable."}</dd>
               </div>
             </dl>

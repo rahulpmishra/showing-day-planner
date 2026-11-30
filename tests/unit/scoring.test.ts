@@ -134,12 +134,24 @@ describe("scoreSlot: bands and hard stops", () => {
     const r = slot({ codes: [0, code, 0] });
     expect(r.band).toBe("Avoid");
     expect(r.hazard).toBe(hazard);
-    expect(r.reason).toBe(`Avoid: ${hazard} expected. Dry, feels like 12°C, light wind`);
+    expect(r.reason).toBe(`Avoid: ${hazard} expected. Feels like 12°C, light wind`);
   });
 
   it("2 cm of snow in one hour is Avoid even without a heavy-snow code", () => {
     expect(slot({ snowCm: 2.5, maxSnowHourCm: 2 }).band).toBe("Avoid");
     expect(slot({ snowCm: 2.5, maxSnowHourCm: 1.9 }).band).not.toBe("Avoid");
+  });
+
+  it("the heavy-snow stop uses the rounded hour, like every other rule (1.96 cm shows as 2 cm)", () => {
+    expect(slot({ snowCm: 2.5, maxSnowHourCm: 1.96 }).band).toBe("Avoid");
+    expect(slot({ snowCm: 2.5, maxSnowHourCm: 1.94 }).band).not.toBe("Avoid");
+  });
+
+  it("an Avoid slot never also says 'Dry'", () => {
+    // the hazard code can sit on an hour whose rain isn't counted in the slot's chance or amount
+    const r = slot({ codes: [66] });
+    expect(r.reason).toBe("Avoid: freezing rain expected. Feels like 12°C, light wind");
+    expect(r.reason).not.toContain("Dry");
   });
 
   it("names freezing rain ahead of other hazards in the same slot", () => {

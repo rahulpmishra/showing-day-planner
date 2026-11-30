@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ForecastResult } from "@/lib/forecast";
-import { createShowing, exampleShowing, listShowings, statusFor, type ShowingRow, type ShowingStore } from "@/lib/showings";
+import { createShowing, discardStore, exampleShowing, listShowings, statusFor, type ShowingRow, type ShowingStore } from "@/lib/showings";
 import { makePayload, torontoToUtc } from "../helpers/payload";
 
 const NOW = torontoToUtc("2026-12-01", 11, 30); // Tue 11:30 AM in Toronto
@@ -41,6 +41,17 @@ describe("statusFor: has the forecast turned bad since booking?", () => {
     ["Great", null, "unknown"], // forecast not available right now
   ] as const)("booked %s, now %s: %s", (booked, now, status) => {
     expect(statusFor(booked, now)).toBe(status);
+  });
+});
+
+describe("how old the 'now' rating is", () => {
+  it("each re-rating says when its forecast was saved and whether that copy is stale", async () => {
+    const { store } = fakeStore([row({})]);
+    const old = { ...rainyThursday, fetched_at: "2026-12-01T13:00:00.000Z", stale: true };
+    const [s] = await listShowings({ store, forecastFor: async () => old, now: NOW });
+    expect(s.now).toMatchObject({ fetched_at: "2026-12-01T13:00:00.000Z", stale: true });
+    const [fresh] = await listShowings({ store, forecastFor: async () => rainyThursday, now: NOW });
+    expect(fresh.now).toMatchObject({ stale: false });
   });
 });
 
@@ -144,6 +155,20 @@ describe("createShowing", () => {
     const saved = await createShowing(input, { store, forecastFor: async () => rainyThursday, now: NOW });
     expect(inserted[0]).toMatchObject({ ...input, booked_score: 40, booked_band: "Fair" });
     expect(saved).toMatchObject({ id: "new-id", status: "ok", booked: { band: "Fair" }, now: { band: "Fair" } });
+  });
+
+  it("the honeypot's reply looks exactly like a real save: same key order, same time format", async () => {
+    // Postgres returns the columns in table order (id first) and times as "+00:00" with microseconds
+    const postgres: ShowingStore = {
+      upcoming: async () => [],
+      insert: async (r) => ({ id: "real-id", ...r, created_at: "2026-12-01T16:30:00.123456+00:00" }),
+    };
+    const deps = { forecastFor: async () => rainyThursday, now: NOW };
+    const real = await createShowing(input, { ...deps, store: postgres });
+    const fake = await createShowing(input, { ...deps, store: discardStore });
+    expect(Object.keys(fake)).toEqual(Object.keys(real));
+    expect(real.created_at).toBe("2026-12-01T16:30:00.123Z");
+    expect(fake.created_at).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
   });
 
   it("refuses to save when there is no forecast to rate the slot against", async () => {
