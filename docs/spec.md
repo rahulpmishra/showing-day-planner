@@ -128,7 +128,7 @@ Fields:
 | `slot` | One of the slot ids. If the date is today, the slot must not have started. |
 | `agent_name` | 1–100 characters after trimming, same character rules as the address |
 
-At booking, the server scores the slot from the current forecast and stores the result with the showing: `booked_score`, `booked_band`, `booked_reason`. If there is no forecast at all for the city (no cache and Open-Meteo down), saving fails with a plain "can't check the weather right now" message, because a showing with no booking rating could never be flagged.
+At booking, the server scores the slot from the current forecast and stores the result with the showing: `booked_score`, `booked_band`, `booked_reason`. When the list compares booked with now, the booked band is worked out again from `booked_score` with today's bands, so a change to the band edges alone never makes a showing look worse. A slot booked as Avoid stays Avoid, because Avoid comes from a hazard, not the score. If there is no forecast at all for the city (no cache and Open-Meteo down), saving fails with a plain "can't check the weather right now" message, because a showing with no booking rating could never be flagged.
 
 **The list** shows upcoming showings for all cities (the slot has not ended yet, in Toronto time), soonest first, at most 200. Each has its booked rating and its current rating side by side.
 

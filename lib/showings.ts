@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { CityId } from "./cities";
 import { db } from "./db";
 import { getForecast, type ForecastResult } from "./forecast";
-import { BAND_ORDER, type Band, type Rating } from "./scoring";
+import { BAND_ORDER, bandFor, type Band, type Rating } from "./scoring";
 import { findSlot, hasEnded, type SlotId } from "./slots";
 import { torontoParts } from "./time";
 import type { ShowingInput } from "./validation";
@@ -56,13 +56,16 @@ const summary = (r: Rating): Summary => ({ score: r.score, band: r.band, reason:
 
 function toView(row: ShowingRow, forecast: ForecastResult | null, week: Week | null): ShowingView {
   const { booked_score, booked_band, booked_reason, ...rest } = row;
+  // Band the booked score with today's rules, so a rule change alone never makes a showing look worse.
+  // Avoid comes from a hazard, not the score, so it stays as saved.
+  const bookedBand = booked_band === "Avoid" ? "Avoid" : bandFor(booked_score);
   const nowRating = forecast ? rateSlot(forecast.payload, row.date, row.slot) : null;
-  const status = statusFor(booked_band, nowRating?.band ?? null);
+  const status = statusFor(bookedBand, nowRating?.band ?? null);
   // The best Good-or-Great slot in the same city this week (cut first if time ran short).
   const better = status === "turned_bad" ? week?.ranked.find((s) => s.band === "Great" || s.band === "Good") : undefined;
   return {
     ...rest,
-    booked: { score: booked_score, band: booked_band, reason: booked_reason },
+    booked: { score: booked_score, band: bookedBand, reason: booked_reason },
     now: nowRating ? summary(nowRating) : null,
     status,
     alternative: better ? { date: better.date, slot: better.slot, ...summary(better) } : null,

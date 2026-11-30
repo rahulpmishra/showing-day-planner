@@ -44,6 +44,26 @@ describe("statusFor: has the forecast turned bad since booking?", () => {
   });
 });
 
+describe("the booked band follows today's rules", () => {
+  // Thursday 12-2 scores 80 (gusts to 50 km/h and feels like -1°C): Good under the current bands
+  const eighty = forecast(makePayload({ start: "2026-12-01", sunset: "18:30", hours: { "2026-12-03T12": { feels: -1 }, "2026-12-03T13": { gust: 50 } } }));
+
+  it("an 80 saved as Great under the old edge, with the same forecast now, is not 'slightly worse'", async () => {
+    const { store } = fakeStore([row({ booked_score: 80, booked_band: "Great" })]);
+    const [s] = await listShowings({ store, forecastFor: async () => eighty, now: NOW });
+    expect(s.now).toMatchObject({ score: 80, band: "Good" });
+    expect(s.booked).toMatchObject({ score: 80, band: "Good" });
+    expect(s.status).toBe("ok");
+  });
+
+  it("a slot booked as Avoid stays Avoid, whatever its score", async () => {
+    const { store } = fakeStore([row({ booked_score: 90, booked_band: "Avoid" })]);
+    const [s] = await listShowings({ store, forecastFor: async () => eighty, now: NOW });
+    expect(s.booked.band).toBe("Avoid");
+    expect(s.status).toBe("ok");
+  });
+});
+
 describe("listShowings", () => {
   it("re-rates each showing, puts turned-bad ones first and suggests a better slot for them", async () => {
     const { store } = fakeStore([
