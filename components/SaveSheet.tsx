@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { CityId } from "@/lib/cities";
 import { dayLabel } from "@/lib/time";
 import type { SlotView } from "@/lib/week";
+import { recall, remember } from "./browser";
 import { Band } from "./PlanView";
 
 const AGENT_KEY = "sdp.agent";
@@ -18,7 +19,7 @@ export default function SaveSheet({ slot, city, onClose, onSaved }: Props) {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    setAgent(localStorage.getItem(AGENT_KEY) ?? "");
+    setAgent(recall(AGENT_KEY) ?? "");
     dialog.current?.showModal();
   }, []);
 
@@ -42,7 +43,7 @@ export default function SaveSheet({ slot, city, onClose, onSaved }: Props) {
       });
       const body = await res.json().catch(() => null);
       if (res.ok) {
-        localStorage.setItem(AGENT_KEY, agentName.trim());
+        remember(AGENT_KEY, agentName.trim());
         onSaved();
         return;
       }

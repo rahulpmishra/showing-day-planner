@@ -193,7 +193,8 @@ Called once a day by Vercel Cron (`vercel.json`, schedule `0 10 * * *`: Vercel H
 
 - Top: app name, city picker (six buttons), and two tabs, **Plan** and **Showings**.
 - Plan: "Best time in {city} this week" (the top 3), then the 7 day cards. Each card shows high and low, then the rain chance, rain or snow amount and strongest gust between 10 AM and 6 PM (overnight weather doesn't matter for a showing), sunset, an "Early look" tag on days 5–7, and its 4 slots with band and reason. Tapping a slot opens the save form, already filled with city, date and slot.
-- Save form: address and agent name, then Save. The phone remembers the agent name and the last city (browser storage only).
+- Save form: address and agent name, then Save. The button locks while saving, so a second tap sends nothing. A rejected save keeps what was typed and marks the fields to fix. The phone remembers the agent name and the last city (browser storage only). If the browser blocks site storage, nothing is remembered and the app works as normal.
+- A tab that comes back after 10 minutes or more in the background loads the week, or the showings list, again, so slots that have started drop off. A quick switch to another app doesn't reload, and neither does coming back to an open save form.
 - Showings: turned-bad ones first with a red flag, then the rest. Booked vs now on each, plus the alternative where there is one.
 - States: a skeleton while loading; a yellow notice when the forecast is stale; a plain message with "Try again" when the weather can't be loaded; "No showings planned yet" with a pointer to the Plan tab when the list is empty. Never a blank page.
 - Footer: "Weather data by Open-Meteo.com" with a link (required by its CC BY 4.0 licence).

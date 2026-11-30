@@ -13,7 +13,7 @@ Pick a GTA city, see the next 7 days, and get the best times for a property show
 | `npm run test:integration` | Real route handlers against the Supabase project in `.env.local`. |
 | `npm run typecheck` | Generates Next's route types, then runs `tsc`. |
 | `BASE_URL=<url> node scripts/smoke.mjs` | Checks a running app against the spec. Saves one showing (agent `smoke-test`); `SMOKE_SAVE=0` skips that. |
-| `BASE_URL=<url> node scripts/check-save-form.mjs` | Drives the save form in Edge (`BROWSER=chrome` for Chrome): three quick taps send one save, and a rejected save keeps the typed address. Answers the save itself, so nothing is stored. |
+| `BASE_URL=<url> node scripts/check-browser.mjs` | Browser checks in Edge (`BROWSER=chrome` for Chrome): one save per tap, a rejected save keeps the address, the app works with site storage blocked, and a tab back after 10 minutes reloads. Answers the save itself, so nothing is stored. |
 | `node scripts/check-secrets.mjs` | Secret scan of everything git could commit. Add `--history` to scan every commit. |
 
 ## Where things live
@@ -37,7 +37,7 @@ Pick a GTA city, see the next 7 days, and get the best times for a property show
 | `lib/showings.ts` | Saved showings: rating at booking, re-rating, turned-bad rule, better-time suggestion |
 | `lib/validation.ts` | Checks a new showing (zod plus the Toronto date window) |
 | `lib/http.ts`, `lib/db.ts`, `lib/format.ts` | JSON responses and errors, the server-only Supabase client, display helpers |
-| `components/` | The screen: `Planner` (city, tabs, loading), `PlanView`, `SaveSheet`, `ShowingsView`, `States` |
+| `components/` | The screen: `Planner` (city, tabs, loading), `PlanView`, `SaveSheet`, `ShowingsView`, `States`, and `browser.ts` (remembered settings, reload when a tab comes back) |
 | `supabase/migrations/` | Tables, check constraints, grants |
 | `tests/` | Vitest, unit and integration |
 | `vercel.json` | The daily cron schedule for `/api/cron/refresh` |

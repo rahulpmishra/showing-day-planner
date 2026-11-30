@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CITIES, findCity, type CityId } from "@/lib/cities";
 import type { SlotView, Week } from "@/lib/week";
+import { recall, remember, useComeBack } from "./browser";
 import PlanView from "./PlanView";
 import SaveSheet from "./SaveSheet";
 import ShowingsView from "./ShowingsView";
@@ -31,7 +32,7 @@ export default function Planner() {
 
   // Restore the last city on this phone (browser storage only).
   useEffect(() => {
-    setCity(findCity(localStorage.getItem(CITY_KEY))?.id ?? "toronto");
+    setCity(findCity(recall(CITY_KEY))?.id ?? "toronto");
   }, []);
 
   useEffect(() => {
@@ -55,8 +56,14 @@ export default function Planner() {
     return () => controller.abort("replaced");
   }, [city, attempt]);
 
+  // Back after a while: load the week again so slots that have started drop off. Not while the save form is open.
+  const reloadWeek = useCallback(() => {
+    if (!booking) setAttempt((n) => n + 1);
+  }, [booking]);
+  useComeBack(reloadWeek);
+
   const pickCity = useCallback((id: CityId) => {
-    localStorage.setItem(CITY_KEY, id);
+    remember(CITY_KEY, id);
     setCity(id);
   }, []);
 

@@ -1,10 +1,11 @@
 "use client";
 // The Showings tab: every upcoming showing, rated then and now. Turned-bad ones come first.
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { findCity, type CityId } from "@/lib/cities";
 import type { ShowingView } from "@/lib/showings";
 import { findSlot } from "@/lib/slots";
 import { dayLabel } from "@/lib/time";
+import { useComeBack } from "./browser";
 import { Band } from "./PlanView";
 import { ErrorState } from "./States";
 
@@ -15,6 +16,8 @@ const when = (date: string, slot: string) => `${dayLabel(date)}, ${findSlot(slot
 export default function ShowingsView({ onPlan, city }: { onPlan: () => void; city: CityId | null }) {
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
+  // Back after a while: load the list again, so ended showings drop off and ratings are current.
+  useComeBack(useCallback(() => setAttempt((n) => n + 1), []));
 
   useEffect(() => {
     const controller = new AbortController();
