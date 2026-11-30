@@ -1,3 +1,424 @@
-* { box-sizing: border-box; }
-body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-.page { max-width: 40rem; margin: 0 auto; padding: 1rem; }
+/* Showing Day Planner: one stylesheet, phone first.
+   Ink and sign yellow come from the open-house lawn sign; bands are always a word plus a colour. */
+
+:root {
+  --ink: #17233b;
+  --ink-soft: #4a5872;
+  --paper: #eef2f6;
+  --surface: #ffffff;
+  --line: #cfd8e3;
+  --sign: #f2c230;
+  --great: #1e7a4c;
+  --good: #5b8c2a;
+  --fair: #b7791f;
+  --poor: #b4432e;
+  --avoid: #7a1f2b;
+  --focus: #1d5fd1;
+  --radius-control: 0.5rem;
+  --space: 1rem;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 700;
+  line-height: 1.1;
+  margin: 0;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.app {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 0 var(--space) calc(var(--space) * 2);
+}
+
+/* ---------------------------------------------------------------- top */
+
+.masthead {
+  padding: 1.25rem 0 1rem;
+}
+
+.masthead h1 {
+  font-size: 2rem;
+  letter-spacing: 0.01em;
+}
+
+.masthead p {
+  color: var(--ink-soft);
+  max-width: 32ch;
+  margin-top: 0.25rem;
+}
+
+.cities {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.cities button {
+  min-height: 2.75rem;
+  padding: 0.5rem;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  font-weight: 700;
+}
+
+.cities button[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 1rem 0 1.25rem;
+  border-bottom: 2px solid var(--line);
+}
+
+.tabs button {
+  min-height: 2.75rem;
+  border: 0;
+  background: none;
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-size: 1.3rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  margin-bottom: -2px;
+  border-bottom: 4px solid transparent;
+}
+
+.tabs button[aria-selected="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--sign);
+}
+
+.section-title {
+  font-size: 1.5rem;
+  margin: 1.5rem 0 0.75rem;
+}
+
+.quiet {
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+  margin-top: 1rem;
+}
+
+/* ---------------------------------------------------------------- the lawn sign: the one bold element */
+
+.lawn-sign {
+  display: grid;
+  justify-items: center;
+}
+
+.sign-board {
+  width: 100%;
+  background: var(--sign);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 0.35rem;
+  padding: 1rem 1.1rem 1.15rem;
+  position: relative;
+  z-index: 1;
+}
+
+.sign-day {
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 1.4rem;
+}
+
+.sign-time {
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 700;
+  font-size: clamp(2.6rem, 13vw, 3.6rem);
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+
+.sign-reason {
+  margin-top: 0.6rem;
+  font-weight: 700;
+}
+
+.sign-board .band {
+  border: 1.5px solid var(--ink);
+}
+
+.sign-button {
+  margin-top: 0.9rem;
+}
+
+/* two posts in the ground under the board */
+.sign-posts {
+  width: 70%;
+  height: 1.6rem;
+  border-left: 6px solid var(--ink);
+  border-right: 6px solid var(--ink);
+}
+
+.runners-up {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+/* ---------------------------------------------------------------- days and slots */
+
+.day {
+  padding: 1rem 0 1.1rem;
+  border-top: 1.5px solid var(--line);
+}
+
+.day-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.6rem;
+}
+
+.day-head h3 {
+  font-size: 1.45rem;
+}
+
+.day-rank {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.day-facts {
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+  margin: 0.2rem 0 0.6rem;
+}
+
+.slots {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.slot {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: start;
+  width: 100%;
+  height: 100%;
+  text-align: left;
+  padding: 0.65rem 0.7rem 0.7rem;
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-left: 6px solid var(--band, var(--line));
+  border-radius: var(--radius-control);
+}
+
+button.slot:hover {
+  border-color: var(--ink);
+  border-left-color: var(--band, var(--ink));
+}
+
+.slot-time {
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 1.2rem;
+  line-height: 1.1;
+}
+
+.slot-reason {
+  font-size: 0.9rem;
+  line-height: 1.35;
+  color: var(--ink-soft);
+}
+
+.band {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--band);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.band-great { --band: var(--great); }
+.band-good { --band: var(--good); }
+.band-fair { --band: var(--fair); }
+.band-poor { --band: var(--poor); }
+.band-avoid { --band: var(--avoid); }
+
+/* Avoid is hatched as well as coloured, so it reads without colour */
+.slot.band-avoid {
+  background: repeating-linear-gradient(135deg, #fff 0 10px, #f6e9eb 10px 20px);
+}
+
+.early-look {
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0.05rem 0.45rem;
+  border: 1.5px dashed var(--ink-soft);
+  border-radius: 999px;
+  color: var(--ink-soft);
+  background: var(--surface);
+}
+
+.sign-board .early-look {
+  display: inline-block;
+  margin-top: 0.5rem;
+  border-color: var(--ink);
+  color: var(--ink);
+  background: transparent;
+}
+
+.all-slots {
+  margin-top: 1.25rem;
+  border-top: 1.5px solid var(--line);
+  padding-top: 1rem;
+}
+
+.all-slots summary {
+  cursor: pointer;
+  font-weight: 700;
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+}
+
+.all-slots ol {
+  padding-left: 1.6rem;
+  margin: 0.5rem 0 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+/* ---------------------------------------------------------------- states */
+
+.button {
+  display: inline-block;
+  min-height: 2.75rem;
+  padding: 0.55rem 1.1rem;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--ink);
+  color: #fff;
+  font-weight: 700;
+}
+
+.notice {
+  background: #fff6d6;
+  border: 1.5px solid var(--fair);
+  border-radius: var(--radius-control);
+  padding: 0.75rem 0.9rem;
+  margin-bottom: 1rem;
+}
+
+.problem {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-left: 6px solid var(--poor);
+  border-radius: var(--radius-control);
+  padding: 1rem;
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+}
+
+.problem h2 {
+  font-size: 1.4rem;
+}
+
+.loading p {
+  color: var(--ink-soft);
+  margin-bottom: 0.75rem;
+}
+
+.skeleton {
+  border-radius: var(--radius-control);
+  background: linear-gradient(90deg, #dde4ec 0%, #e9eef3 50%, #dde4ec 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+  margin-bottom: 0.75rem;
+}
+
+.sign-skeleton {
+  height: 10rem;
+}
+
+.row-skeleton {
+  height: 5.5rem;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+
+/* ---------------------------------------------------------------- footer */
+
+.footer {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1.5px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  display: grid;
+  gap: 0.25rem;
+}
+
+/* very narrow phones: slots stack */
+@media (max-width: 340px) {
+  .slots {
+    grid-template-columns: 1fr;
+  }
+}

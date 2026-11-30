@@ -74,6 +74,16 @@ describe("the week", () => {
     expect(week.days[0]).toMatchObject({ label: "Tue Dec 1", sunset: "4:42 PM", high: 6, low: -1 });
   });
 
+  it("the day's rain chance, rain, snow and gusts cover the showing hours only (10 AM-6 PM)", () => {
+    const night = buildWeek(makePayload({ start: DAY, hours: { [`${DAY}T03`]: { chance: 97, mm: 8, gust: 70 } } }), at(DAY, 8));
+    expect(night.days[0]).toMatchObject({ precip_chance: 0, precip_mm: 0, gust_max: 10 });
+    const afternoon = buildWeek(
+      makePayload({ start: DAY, hours: { [`${DAY}T15`]: { chance: 60, mm: 1.5, snow: 0.4, gust: 45 } } }),
+      at(DAY, 8),
+    );
+    expect(afternoon.days[0]).toMatchObject({ precip_chance: 60, precip_mm: 1.5, snow_cm: 0.4, gust_max: 45 });
+  });
+
   it("hides today's slots that have already started", () => {
     const week = buildWeek(makePayload({ start: DAY }), at(DAY, 12, 0));
     expect(week.days[0].slots.map((s) => s.slot)).toEqual(["14-16", "16-18"]);

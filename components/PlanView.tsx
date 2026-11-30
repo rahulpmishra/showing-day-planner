@@ -1,0 +1,149 @@
+// The Plan tab: the best time as a lawn sign, the runners-up, then the week day by day.
+import { ago, ordinal } from "@/lib/format";
+import { SLOTS } from "@/lib/slots";
+import type { DayView, SlotView } from "@/lib/week";
+import type { Forecast } from "./Planner";
+import { StaleNotice } from "./States";
+
+type Props = { forecast: Forecast; onPick?: (slot: SlotView) => void };
+
+export default function PlanView({ forecast, onPick }: Props) {
+  const { days, best, ranked } = forecast;
+  const dayOf = (date: string) => days.find((d) => d.date === date)!;
+  const [top, ...runnersUp] = best;
+
+  return (
+    <div className="plan">
+      {(forecast.stale || forecast.weather_service_down) && <StaleNotice fetchedAt={forecast.fetched_at} />}
+
+      <section aria-labelledby="best-heading">
+        <h2 id="best-heading" className="section-title">
+          Best time in {forecast.city.name} this week
+        </h2>
+        {top ? (
+          <>
+            <div className="lawn-sign">
+              <div className="sign-board">
+                <p className="sign-day">{dayOf(top.date).label}</p>
+                <p className="sign-time">{top.label}</p>
+                <p className="sign-reason">
+                  <Band band={top.band} /> {top.reason}
+                </p>
+                {dayOf(top.date).early_look && <EarlyLook />}
+                {onPick && (
+                  <button type="button" className="button sign-button" onClick={() => onPick(top)}>
+                    Book this time
+                  </button>
+                )}
+              </div>
+              <div className="sign-posts" aria-hidden="true" />
+            </div>
+            {runnersUp.length > 0 && (
+              <ol className="runners-up" start={2} aria-label="Next best times">
+                {runnersUp.map((s) => (
+                  <li key={`${s.date}-${s.slot}`}>
+                    <SlotButton slot={s} dayLabel={dayOf(s.date).label} onPick={onPick} />
+                  </li>
+                ))}
+              </ol>
+            )}
+          </>
+        ) : (
+          <p className="problem">
+            Every slot this week has a weather warning (freezing rain, a storm or heavy snow). Check the days below and
+            pick the least bad, or plan for next week.
+          </p>
+        )}
+      </section>
+
+      <section aria-labelledby="week-heading">
+        <h2 id="week-heading" className="section-title">
+          The week
+        </h2>
+        {days.map((d) => (
+          <DayRow key={d.date} day={d} onPick={onPick} />
+        ))}
+      </section>
+
+      <details className="all-slots">
+        <summary>See all {ranked.length} times, best to worst</summary>
+        <ol>
+          {ranked.map((s) => (
+            <li key={`${s.date}-${s.slot}`}>
+              <SlotButton slot={s} dayLabel={dayOf(s.date).label} onPick={onPick} />
+            </li>
+          ))}
+        </ol>
+      </details>
+
+      <p className="quiet">Forecast updated {ago(forecast.fetched_at)}.</p>
+    </div>
+  );
+}
+
+function DayRow({ day, onPick }: { day: DayView; onPick?: Props["onPick"] }) {
+  // Rain and wind cover the showing hours only (see lib/week.ts); the high and low are the whole day.
+  const showingHours = [
+    day.precip_chance !== null ? `${day.precip_chance}% chance of rain or snow` : null,
+    day.gust_max !== null ? `gusts to ${day.gust_max} km/h` : null,
+  ].filter(Boolean);
+  const facts = [
+    day.high !== null && day.low !== null ? `High ${day.high}°, low ${day.low}°.` : null,
+    showingHours.length ? `10 AM to 6 PM: ${showingHours.join(", ")}.` : null,
+    day.sunset ? `Sunset ${day.sunset}.` : null,
+  ].filter(Boolean);
+
+  return (
+    <article className="day">
+      <header className="day-head">
+        <h3>{day.label}</h3>
+        {day.rank !== null && <span className="day-rank">{day.rank === 1 ? "Best day" : `${ordinal(day.rank)} best day`}</span>}
+        {day.early_look && <EarlyLook />}
+      </header>
+      <p className="day-facts">{facts.join(" ")}</p>
+      {day.slots.length ? (
+        <ul className="slots">
+          {SLOTS.map((slot) => {
+            const s = day.slots.find((x) => x.slot === slot.id);
+            return s ? (
+              <li key={slot.id}>
+                <SlotButton slot={s} onPick={onPick} />
+              </li>
+            ) : null;
+          })}
+        </ul>
+      ) : (
+        <p className="quiet">No showing times left today.</p>
+      )}
+    </article>
+  );
+}
+
+function SlotButton({ slot, dayLabel, onPick }: { slot: SlotView; dayLabel?: string; onPick?: Props["onPick"] }) {
+  const body = (
+    <>
+      <span className="slot-time">{dayLabel ? `${dayLabel}, ${slot.label}` : slot.label}</span>
+      <Band band={slot.band} />
+      <span className="slot-reason">{slot.reason}</span>
+    </>
+  );
+  return onPick ? (
+    <button type="button" className={`slot band-${slot.band.toLowerCase()}`} onClick={() => onPick(slot)}>
+      {body}
+    </button>
+  ) : (
+    <div className={`slot band-${slot.band.toLowerCase()}`}>{body}</div>
+  );
+}
+
+export function Band({ band }: { band: SlotView["band"] }) {
+  return <span className={`band band-${band.toLowerCase()}`}>{band}</span>;
+}
+
+function EarlyLook() {
+  return (
+    <span className="early-look" title="Forecasts this far out often change. Check again closer to the day.">
+      Early look
+    </span>
+  );
+}

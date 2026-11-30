@@ -5,10 +5,7 @@ import type { OpenMeteoForecast } from "./week";
 export const TIMEOUT_MS = 4000;
 
 const HOURLY = ["precipitation_probability", "precipitation", "snowfall", "apparent_temperature", "wind_gusts_10m", "weather_code"];
-const DAILY = [
-  "sunset", "temperature_2m_max", "temperature_2m_min", "precipitation_probability_max",
-  "precipitation_sum", "snowfall_sum", "wind_gusts_10m_max",
-];
+const DAILY = ["sunset", "temperature_2m_max", "temperature_2m_min"];
 
 export function forecastUrl(city: City): string {
   const q = new URLSearchParams({

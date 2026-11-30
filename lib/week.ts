@@ -1,7 +1,7 @@
 // Turns an Open-Meteo response into the week the app shows: days, rated slots and the ranking.
 // Pure: the same payload and "now" always give the same week.
 import { scoreSlot, type Rating, type SlotWeather } from "./scoring";
-import { SLOTS, findSlot, hasStarted, type Slot, type SlotId } from "./slots";
+import { SLOTS, findSlot, hasStarted, type SlotId } from "./slots";
 import { addDays, dayLabel, formatClock, torontoParts } from "./time";
 
 type Series = (number | null)[];
@@ -22,10 +22,6 @@ export type OpenMeteoForecast = {
     sunset: number[];
     temperature_2m_max: Series;
     temperature_2m_min: Series;
-    precipitation_probability_max: Series;
-    precipitation_sum: Series;
-    snowfall_sum: Series;
-    wind_gusts_10m_max: Series;
   };
 };
 
@@ -51,6 +47,8 @@ export type Week = { days: DayView[]; ranked: SlotView[]; best: SlotView[] };
 export const WEEK_DAYS = 7;
 export const EARLY_LOOK_FROM_DAY = 5; // days 5-7 are "early look"
 const BEST_COUNT = 3;
+// The day summary describes the showing hours, not 3 AM: first slot start to last slot end.
+const SHOWING_HOURS = { start: SLOTS[0].start, end: SLOTS[SLOTS.length - 1].end };
 
 type Parsed = { raw: OpenMeteoForecast; hourIndex: Map<string, number>; dayIndex: Map<string, number> };
 
@@ -78,7 +76,7 @@ const range = (from: number, to: number) => Array.from({ length: to - from + 1 }
 // Reduce the hourly forecast to one slot's numbers.
 // Open-Meteo's rain, rain chance, snow and gusts at hour H cover the hour before H;
 // feels-like and weather code are values at H.
-function slotWeather(p: Parsed, date: string, slot: Slot): SlotWeather | null {
+function slotWeather(p: Parsed, date: string, slot: { start: number; end: number }): SlotWeather | null {
   const h = p.raw.hourly;
   const idx = (hours: number[]) => hours.map((hr) => p.hourIndex.get(hourKey(date, hr)));
   const preceding = idx(range(slot.start + 1, slot.end));
@@ -139,6 +137,7 @@ export function buildWeek(raw: OpenMeteoForecast, nowMs: number): Week {
     const date = addDays(now.date, i);
     const d = p.dayIndex.get(date);
     if (d === undefined) continue;
+    const daytime = slotWeather(p, date, SHOWING_HOURS);
     const slots: SlotView[] = [];
     for (const slot of SLOTS) {
       if (hasStarted(date, slot, now)) continue;
@@ -153,10 +152,10 @@ export function buildWeek(raw: OpenMeteoForecast, nowMs: number): Week {
       sunset: typeof dl.sunset[d] === "number" ? formatClock(dl.sunset[d] * 1000) : null,
       high: round(dl.temperature_2m_max?.[d]),
       low: round(dl.temperature_2m_min?.[d]),
-      precip_chance: round(dl.precipitation_probability_max?.[d]),
-      precip_mm: round(dl.precipitation_sum?.[d], 1),
-      snow_cm: round(dl.snowfall_sum?.[d], 1),
-      gust_max: round(dl.wind_gusts_10m_max?.[d]),
+      precip_chance: round(daytime?.precipChance),
+      precip_mm: round(daytime?.precipMm, 1),
+      snow_cm: round(daytime?.snowCm, 1),
+      gust_max: round(daytime?.gustMax),
       slots,
     });
   }

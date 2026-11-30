@@ -108,7 +108,7 @@ Example: "Dry, feels like 3°C, light wind".
   4. No row at all and the call fails: a plain message with a Retry button.
 - Scores are computed when the data is read, not stored in the cache. A change to a threshold shows up on the next page load.
 - How often the app calls Open-Meteo: at most once per city per hour, and only when someone looks, so at most 6 × 24 = 144 calls a day, plus 6 from the daily cron. The free limit is 10,000 a day per IP.
-- The request asks for: hourly `precipitation_probability, precipitation, snowfall, apparent_temperature, wind_gusts_10m, weather_code`; daily `sunset, temperature_2m_max, temperature_2m_min, precipitation_probability_max, precipitation_sum, snowfall_sum, wind_gusts_10m_max` (the day card summary); `timezone=America/Toronto` (day boundaries only); `timeformat=unixtime`; `forecast_days=8` (one spare day, so the Toronto week is always covered).
+- The request asks for: hourly `precipitation_probability, precipitation, snowfall, apparent_temperature, wind_gusts_10m, weather_code`; daily `sunset, temperature_2m_max, temperature_2m_min`; `timezone=America/Toronto` (day boundaries only); `timeformat=unixtime`; `forecast_days=8` (one spare day, so the Toronto week is always covered).
 - Thresholds are applied to the rounded numbers the reason shows (feels-like to the degree, rain to 0.1 mm), so "feels like 0°C" is never penalised as below zero.
 
 **Down switch.** `?weather=down` on the page (or on `/api/forecast`) makes the server skip Open-Meteo for that request, as if it were down. It only reads the cache and never writes, so it is harmless on the live app. The response then carries `weather_service_down: true`, so the screen shows the fallback notice even when the cached copy is recent. It exists to demonstrate the fallback. Blocking `/api/forecast` in the browser's dev tools shows the client-side error state. Blocking Open-Meteo in dev tools does nothing, because the browser never calls it.
@@ -189,7 +189,7 @@ Called once a day by Vercel Cron with `Authorization: Bearer <CRON_SECRET>`. Ref
 ## Screens (one page, phone first)
 
 - Top: app name, city picker (six buttons), and two tabs, **Plan** and **Showings**.
-- Plan: "Best times this week" (top 3), then the 7 day cards. Each card shows high and low, rain chance, wind, sunset, an "Early look" tag on days 5–7, and its 4 slots with band and reason. Tapping a slot opens the save form, already filled with city, date and slot.
+- Plan: "Best times this week" (top 3), then the 7 day cards. Each card shows high and low, then the rain chance, rain or snow amount and strongest gust between 10 AM and 6 PM (overnight weather doesn't matter for a showing), sunset, an "Early look" tag on days 5–7, and its 4 slots with band and reason. Tapping a slot opens the save form, already filled with city, date and slot.
 - Save form: address and agent name, then Save. The phone remembers the agent name and the last city (browser storage only).
 - Showings: turned-bad ones first with a red flag, then the rest. Booked vs now on each, plus the alternative where there is one.
 - States: a skeleton while loading; a yellow notice when the forecast is stale; a plain message with Retry when the weather can't be loaded; "No showings planned yet" with a pointer to the Plan tab when the list is empty. Never a blank page.
