@@ -110,7 +110,7 @@ Example: "Dry, feels like 3°C, light wind".
   4. No row at all and the call fails: a plain message ("No forecast to show") with a "Try again" button.
 - Database calls give up after 3 seconds and are not retried. A cache read that fails or times out counts as no copy, so Open-Meteo is still tried.
 - Scores are computed when the data is read, not stored in the cache. A change to a threshold shows up on the next page load.
-- How often the app calls Open-Meteo: at most once per city per hour, and only when someone looks, so at most 6 × 24 = 144 calls a day, plus 6 from the daily cron. The free limit is 10,000 a day per IP.
+- How often the app calls Open-Meteo: in normal use, once per city per hour at most, and only when someone looks, so about 6 × 24 = 144 calls a day at most, plus 6 from the daily cron. The free limit is 10,000 a day per IP. This is not a hard cap: only a successful call updates the cache, so while Open-Meteo is failing every page load tries again, and two requests at the same moment can both call.
 - The request asks for: hourly `precipitation_probability, precipitation, snowfall, apparent_temperature, wind_gusts_10m, weather_code`; daily `sunset, temperature_2m_max, temperature_2m_min`; `timezone=America/Toronto` (day boundaries only); `timeformat=unixtime`; `forecast_days=8` (one spare day, so the Toronto week is always covered).
 - Thresholds are applied to the rounded numbers the reason shows (feels-like to the degree, rain to 0.1 mm), so "feels like 0°C" is never penalised as below zero.
 
