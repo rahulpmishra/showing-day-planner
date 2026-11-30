@@ -83,7 +83,7 @@ The score never goes below 0.
 
 **Reasons.** Built from the same values and penalties that made the score, so the text can never disagree with the rank. Order: precipitation, then temperature, then wind, then darkness.
 
-- Precipitation: "Dry" when the chance is under 30%, under 1 mm and no snow. Otherwise "40% chance of rain", or "snow" instead of "rain" when snowfall is forecast. With no snowfall forecast but every hour of the slot feeling below 0°C, it says "rain or snow" ("45% chance of rain or snow"), because a chance often comes with no amount and could fall either way. The amount follows: rain in mm when it is 1 mm or more ("70% chance of rain, 3 mm"); snow in cm, plus its water in mm when that is 1 mm or more, so the amount penalty is always visible ("60% chance of snow, 1.5 cm (2 mm of water)"). With a chance under 30% but some rain or snow forecast, it reads "Some rain, 1.2 mm" or "Some snow, 0.4 cm".
+- Precipitation: "Dry" when the chance is under 30%, under 1 mm and no snow. Otherwise "40% chance of rain", or "snow" instead of "rain" when snowfall is forecast. With no snowfall forecast but every hour of the slot feeling below 0°C, it says "rain or snow" ("45% chance of rain or snow"), because a chance often comes with no amount and could fall either way. The amount follows: rain in mm when it is 1 mm or more ("70% chance of rain, 3 mm"); snow in cm, plus its water in mm when that is 1 mm or more, so the amount penalty is always visible ("60% chance of snow, 1.5 cm (2 mm of water)"). With a chance under 30% but some rain or snow forecast, it reads "Some rain, 1.2 mm" or "Some snow, 0.4 cm", or "Some rain or snow, 1.2 mm" below freezing as above.
 - Temperature: "feels like 3°C" (the coldest hour; the warmest when it is above 30°C).
 - Wind: "light wind" for gusts under 20 km/h, "breezy" for 20–39, "gusts to 45 km/h" from 40.
 - Darkness: "dark after 4:42 PM" when any part of the slot is after sunset.
@@ -96,7 +96,7 @@ Example: "Dry, feels like 3°C, light wind".
 - All upcoming slots in the week are sorted best to worst: Avoid slots last, then by score, highest first. Avoid slots are ordered the same way among themselves (by score, then sooner first), so the least bad one comes first. A tie goes to the sooner slot, because a nearer forecast is more reliable.
 - A slot's `rank` is its place in that whole-week ranking (1 = best time this week), not its place within its day.
 - Days are ranked by the average score of their open slots, with an Avoid slot counting as 0. A tie goes to the sooner day. Today averages only the slots that haven't started; when none are left, today has no rank and its card says "No showing times left today." A day of four Great slots outranks a day with one perfect slot and three bad ones: the best single time is already the sign at the top, so the day rank says which day has room for several showings.
-- The screen shows "Best time in {city} this week" (the best slot that is not Avoid, as a sign, with the next two under it), then the 7 days in date order, each with its rank ("2nd best day") and its 4 slots. A "See all 28 times, best to worst" list shows the full ranking.
+- The screen shows "Best time in {city} this week" (the best slot that is not Avoid, as a sign, with the next two under it), then the 7 days in date order, each with its rank ("2nd best day") and its 4 slots. A "See all N times, best to worst" list shows the full ranking (28 when no slot has started yet).
 - Bands are always shown as a word next to the colour, never colour alone.
 
 ## Weather cache
@@ -134,7 +134,7 @@ At booking, the server scores the slot from the current forecast and stores the 
 
 **Turned bad.** A showing is flagged **Turned bad** (red) when its band is worse than at booking AND it is now Fair, Poor or Avoid. A drop that stays Good or better (Great → Good) shows as "Slightly worse" with no red flag. Band order: Great > Good > Fair > Poor > Avoid. Turned-bad showings are listed first.
 
-**Alternative.** A turned-bad showing also shows the best upcoming slot in the same city this week that is rated Good or Great ("Better: Thu 12–2 PM, Great"), or nothing if there is none.
+**Alternative.** A turned-bad showing also shows the best upcoming slot in the same city this week that is rated Good or Great ("Better time in Toronto: Thu Dec 3, 12–2 PM (Great, Dry, feels like 3°C, light wind)"), or nothing if there is none.
 
 If the current forecast can't be loaded, the list still shows, with the booked rating and "current forecast unavailable".
 
@@ -145,7 +145,7 @@ If the current forecast can't be loaded, the list still shows, with the booked r
 No login, so anyone can post. The guard:
 - zod validation of every field (above). Unknown fields are ignored.
 - The same rules as database check constraints (city list, slot list, lengths, score range, band list).
-- A honeypot: the form has a hidden `website` field that people never see. Any non-empty value (a string or anything else) marks a bot. The request is validated like any other (a bot with bad fields gets the same `422` a person would), then gets exactly the `201` answer a real save gives, with a made-up id, and nothing is stored. So the reply can't tell a bot it was caught.
+- A honeypot: the form has a hidden `website` field that people never see. Any non-empty value (a string or anything else) marks a bot. The request is validated like any other (a bot with bad fields gets the same `422` a person would), then gets exactly the `201` answer a real save gives, with a made-up id, and nothing is stored. So the reply to the save can't tell a bot it was caught. A bot that then reads the public list will see its showing is missing; the honeypot is there to stop simple form-spamming scripts, not a determined attacker.
 - No edit or delete route.
 - Not built: rate limiting (listed in the README as a next step).
 
@@ -181,7 +181,7 @@ The browser only calls these routes. JSON in and out. Success bodies are `{ "dat
 
 ### GET /api/showings
 
-`200`: `{ "data": [ { "id", "city", "address", "date", "slot", "agent_name", "created_at", "booked": { "score", "band", "reason" }, "now": { "score", "band", "reason", "fetched_at", "stale" } | null, "status": "turned_bad" | "slightly_worse" | "ok" | "unknown", "alternative": { "date", "slot", "score", "band", "reason" } | null } ] }`
+`200`: `{ "data": [ { "id", "city", "address", "date", "slot", "agent_name", "created_at", "booked": { "score", "band", "reason" }, "now": { "score", "band", "reason", "fetched_at", "stale" } | null, "status": "turned_bad" | "slightly_worse" | "ok" | "unknown", "alternative": { "date", "slot", "score", "band", "reason" } | null } ] }`. The fields always come in this order, and `created_at` is UTC in the `...Z` form, for a real save and the honeypot alike.
 
 ### POST /api/showings
 
@@ -194,7 +194,7 @@ Called once a day by Vercel Cron (`vercel.json`, schedule `0 10 * * *`: Vercel H
 ## Screens (one page, phone first)
 
 - Top: app name, city picker (six buttons), and two tabs, **Plan** and **Showings**.
-- Plan: "Best time in {city} this week" (the top 3), then the 7 day cards. Each card shows high and low, then the rain chance, rain or snow amount and strongest gust between 10 AM and 6 PM (overnight weather doesn't matter for a showing; the hours come from the slot list), sunset, an "Early look" tag on days 5–7, and its 4 slots with band and reason. Snow shows in cm, with its water in mm when that is 1 mm or more ("0.1 cm of snow (8 mm of water)"), so a trace of snow never hides a day of rain. One line under "The week" explains the Early look tag, because phones have no hover tooltips. Tapping a slot opens the save form, already filled with city, date and slot.
+- Plan: "Best time in {city} this week" (the top 3), then the 7 day cards. Each card shows high and low, then the rain chance, rain or snow amount and strongest gust between 10 AM and 6 PM (overnight weather doesn't matter for a showing; the hours come from the slot list; if an hour has a missing value, the card summarises the hours it has, while the slots that need that hour are left out), sunset, an "Early look" tag on days 5–7, and its 4 slots with band and reason. Snow shows in cm, with its water in mm when that is 1 mm or more ("0.1 cm of snow (8 mm of water)"), so a trace of snow never hides a day of rain. One line under "The week" explains the Early look tag, because phones have no hover tooltips. Tapping a slot opens the save form, already filled with city, date and slot.
 - Save form: address and agent name, then Save. The button locks while saving, so a second tap sends nothing. A rejected save keeps what was typed and marks the fields to fix. The phone remembers the agent name and the last city (browser storage only). If the browser blocks site storage, nothing is remembered and the app works as normal.
 - A tab that comes back after 10 minutes or more in the background loads the week, or the showings list, again, so slots that have started drop off. A quick switch to another app doesn't reload, and neither does coming back to an open save form.
 - Showings: turned-bad ones first with a red flag, then the rest. Booked vs now on each, plus the alternative where there is one. When the forecast behind "now" is older than 60 minutes (the weather service is down), the label says so: "Now (forecast saved 3 h ago)".
