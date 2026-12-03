@@ -55,5 +55,5 @@ All times use `Intl` with `America/Toronto`, never the server's clock (Vercel ru
 
 Claude Code wrote the code. I made the calls: the scoring rules, what "turned bad" means, the cache lifetime, Great starting at 90, ranking days by average, and leaving out slots with missing data. The spec came first, then small slices with tests first, then separate AI review sessions. Mistakes are logged in [`docs/ai-log.md`](docs/ai-log.md). Two examples:
 
-- **Day ranking.** Checking the live week, Monday ranked above Thursday. Days ranked by their best slot, so Tuesday was "Best day" over a Wednesday better in three of four slots. Now they rank by average.
+- **Day ranking.** Reading the live Toronto week, Tuesday was "Best day" over a Wednesday better in three of four slots, because days ranked by their single best slot. Now they rank by average.
 - **Double saves.** A review session's browser test found the Save button never locked: three taps saved three showings, and a rejected save erased the address. That likely explains five identical showings from my own testing.
