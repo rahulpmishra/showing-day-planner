@@ -1,7 +1,7 @@
 // The Plan tab: the best time as a lawn sign, the runners-up, then the week day by day.
 import { ago, ordinal } from "@/lib/format";
-import { SHOWING_DAY, SLOTS } from "@/lib/slots";
-import type { DayView, SlotView } from "@/lib/week";
+import { SLOTS } from "@/lib/slots";
+import { whyNoBestTime, type DayView, type SlotView } from "@/lib/week";
 import type { Forecast } from "./Planner";
 import { StaleNotice } from "./States";
 
@@ -11,6 +11,7 @@ export default function PlanView({ forecast, onPick }: Props) {
   const { days, best, ranked } = forecast;
   const dayOf = (date: string) => days.find((d) => d.date === date)!;
   const [top, ...runnersUp] = best;
+  const noBest = whyNoBestTime(forecast);
 
   return (
     <div className="plan">
@@ -48,7 +49,11 @@ export default function PlanView({ forecast, onPick }: Props) {
               </ol>
             )}
           </>
-        ) : forecast.ranked.length === 0 ? (
+        ) : noBest === "too_old" ? (
+          <p className="problem">
+            The only saved forecast is from {ago(forecast.fetched_at)}, so it doesn&rsquo;t cover this week. Try again later.
+          </p>
+        ) : noBest === "missing_values" ? (
           <p className="problem">The forecast is missing values, so no times can be rated right now. Try again later.</p>
         ) : (
           <p className="problem">
@@ -58,28 +63,33 @@ export default function PlanView({ forecast, onPick }: Props) {
         )}
       </section>
 
-      <section aria-labelledby="week-heading">
-        <h2 id="week-heading" className="section-title">
-          The week
-        </h2>
-        {days.some((d) => d.early_look) && (
-          <p className="quiet">&ldquo;Early look&rdquo; marks days 5 to 7: forecasts that far out often change, so check again closer to the day.</p>
-        )}
-        {days.map((d) => (
-          <DayRow key={d.date} day={d} onPick={onPick} />
-        ))}
-      </section>
+      {/* A copy that ends before today has no days to list (the message above explains). */}
+      {days.length > 0 && (
+        <>
+          <section aria-labelledby="week-heading">
+            <h2 id="week-heading" className="section-title">
+              The week
+            </h2>
+            {days.some((d) => d.early_look) && (
+              <p className="quiet">&ldquo;Early look&rdquo; marks days 5 to 7: forecasts that far out often change, so check again closer to the day.</p>
+            )}
+            {days.map((d) => (
+              <DayRow key={d.date} day={d} onPick={onPick} />
+            ))}
+          </section>
 
-      <details className="all-slots">
-        <summary>See all {ranked.length} times, best to worst</summary>
-        <ol>
-          {ranked.map((s) => (
-            <li key={`${s.date}-${s.slot}`}>
-              <SlotButton slot={s} dayLabel={dayOf(s.date).label} onPick={onPick} />
-            </li>
-          ))}
-        </ol>
-      </details>
+          <details className="all-slots">
+            <summary>See all {ranked.length} times, best to worst</summary>
+            <ol>
+              {ranked.map((s) => (
+                <li key={`${s.date}-${s.slot}`}>
+                  <SlotButton slot={s} dayLabel={dayOf(s.date).label} onPick={onPick} />
+                </li>
+              ))}
+            </ol>
+          </details>
+        </>
+      )}
 
       <p className="quiet">Forecast updated {ago(forecast.fetched_at)}.</p>
     </div>
@@ -102,7 +112,7 @@ function DayRow({ day, onPick }: { day: DayView; onPick?: Props["onPick"] }) {
   ].filter(Boolean);
   const facts = [
     day.high !== null && day.low !== null ? `High ${day.high}°, low ${day.low}°.` : null,
-    showingHours.length ? `${SHOWING_DAY}: ${showingHours.join(", ")}.` : null,
+    day.summary_hours && showingHours.length ? `${day.summary_hours}: ${showingHours.join(", ")}.` : null,
     day.sunset ? `Sunset ${day.sunset}.` : null,
   ].filter(Boolean);
 

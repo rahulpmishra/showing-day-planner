@@ -15,9 +15,6 @@ export function hourLabel(hour: number): string {
   return `${hour - 12} PM`;
 }
 
-// "10 AM to 6 PM": from the first slot's start to the last slot's end, so it follows any change to SLOTS.
-export const SHOWING_DAY = `${hourLabel(SLOTS[0].start)} to ${hourLabel(SLOTS[SLOTS.length - 1].end)}`;
-
 export type Slot = (typeof SLOTS)[number];
 export type SlotId = Slot["id"];
 export const SLOT_IDS = SLOTS.map((s) => s.id) as [SlotId, ...SlotId[]];

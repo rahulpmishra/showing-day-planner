@@ -1,7 +1,7 @@
 // Turns an Open-Meteo response into the week the app shows: days, rated slots and the ranking.
 // Pure: the same payload and "now" always give the same week.
 import { scoreSlot, type Rating, type SlotWeather } from "./scoring";
-import { SLOTS, findSlot, hasStarted, type SlotId } from "./slots";
+import { SLOTS, findSlot, hasStarted, hourLabel, type SlotId } from "./slots";
 import { addDays, dayLabel, formatClock, torontoParts } from "./time";
 
 type Series = (number | null)[];
@@ -35,6 +35,7 @@ export type DayView = {
   sunset: string | null;
   high: number | null;
   low: number | null;
+  summary_hours: string | null; // "10 AM to 6 PM", or for today only the hours still open ("4 PM to 6 PM")
   precip_chance: number | null;
   precip_mm: number | null;
   snow_cm: number | null;
@@ -48,8 +49,6 @@ export type Week = { days: DayView[]; ranked: SlotView[]; best: SlotView[] };
 export const WEEK_DAYS = 7;
 export const EARLY_LOOK_FROM_DAY = 5; // days 5-7 are "early look"
 const BEST_COUNT = 3;
-// The day summary describes the showing hours, not 3 AM: first slot start to last slot end.
-const SHOWING_HOURS = { start: SLOTS[0].start, end: SLOTS[SLOTS.length - 1].end };
 
 type Parsed = { raw: OpenMeteoForecast; hourIndex: Map<string, number>; dayIndex: Map<string, number> };
 
@@ -175,7 +174,11 @@ export function buildWeek(raw: OpenMeteoForecast, nowMs: number): Week {
     const date = addDays(now.date, i);
     const d = p.dayIndex.get(date);
     if (d === undefined) continue;
-    const daytime = slotWeather(p, date, SHOWING_HOURS);
+    // The day summary covers the showing hours, not 3 AM, and only the ones still open: from the first slot
+    // that hasn't started to the last slot's end. Today at 3 PM that's 4-6 PM, so morning rain doesn't show.
+    const firstOpen = SLOTS.find((s) => !hasStarted(date, s, now));
+    const summaryHours = firstOpen ? { start: firstOpen.start, end: SLOTS[SLOTS.length - 1].end } : null;
+    const daytime = summaryHours ? slotWeather(p, date, summaryHours) : null;
     const slots: SlotView[] = [];
     let unrated = 0;
     for (const slot of SLOTS) {
@@ -192,6 +195,7 @@ export function buildWeek(raw: OpenMeteoForecast, nowMs: number): Week {
       sunset: typeof dl.sunset[d] === "number" ? formatClock(dl.sunset[d] * 1000) : null,
       high: round(dl.temperature_2m_max?.[d]),
       low: round(dl.temperature_2m_min?.[d]),
+      summary_hours: summaryHours ? `${hourLabel(summaryHours.start)} to ${hourLabel(summaryHours.end)}` : null,
       precip_chance: round(daytime?.precipChance),
       precip_mm: round(daytime?.precipMm, 1),
       snow_cm: round(daytime?.snowCm, 1),
@@ -211,6 +215,15 @@ export function buildWeek(raw: OpenMeteoForecast, nowMs: number): Week {
   dayOrder.forEach((d, i) => (d.rank = i + 1));
 
   return { days, ranked, best: ranked.filter((s) => s.band !== "Avoid").slice(0, BEST_COUNT) };
+}
+
+// Why the top of the screen has no best time to show. Null when there is one.
+// "too_old": the only saved forecast ends before today (the weather service has been down for days).
+export function whyNoBestTime(week: Week): "too_old" | "missing_values" | "all_avoid" | null {
+  if (week.best.length > 0) return null;
+  if (week.days.length === 0) return "too_old";
+  if (week.ranked.length === 0) return "missing_values";
+  return "all_avoid";
 }
 
 // An Avoid slot counts as 0: its score says nothing about the hazard. Only called with at least one slot.

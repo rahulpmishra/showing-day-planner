@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildWeek, rateSlot } from "@/lib/week";
+import { buildWeek, rateSlot, whyNoBestTime } from "@/lib/week";
 import { makePayload, torontoToUtc } from "../helpers/payload";
 
 const DAY = "2026-12-01"; // a Tuesday
@@ -121,6 +121,19 @@ describe("the week", () => {
     expect(afternoon.days[0]).toMatchObject({ precip_chance: 60, precip_mm: 1.5, snow_cm: 0.4, gust_max: 45 });
   });
 
+  it("today's summary covers only the slots still open: at 3 PM, rain at 10 AM doesn't appear", () => {
+    const rain = { chance: 80, mm: 3, gust: 45 };
+    const payload = makePayload({ start: DAY, hours: { [`${DAY}T11`]: rain, "2026-12-02T11": rain } });
+    const week = buildWeek(payload, at(DAY, 15));
+    expect(week.days[0]).toMatchObject({ summary_hours: "4 PM to 6 PM", precip_chance: 0, precip_mm: 0, gust_max: 10 });
+    expect(week.days[1]).toMatchObject({ summary_hours: "10 AM to 6 PM", precip_chance: 80, precip_mm: 3, gust_max: 45 });
+  });
+
+  it("today with no open slots has no summary", () => {
+    const week = buildWeek(makePayload({ start: DAY }), at(DAY, 16, 30));
+    expect(week.days[0]).toMatchObject({ summary_hours: null, precip_chance: null, precip_mm: null, gust_max: null });
+  });
+
   it("hides today's slots that have already started", () => {
     const week = buildWeek(makePayload({ start: DAY }), at(DAY, 12, 0));
     expect(week.days[0].slots.map((s) => s.slot)).toEqual(["14-16", "16-18"]);
@@ -139,6 +152,27 @@ describe("the week", () => {
     const week = buildWeek(makePayload({ start, days: 5, hours: { "2027-03-15T12": { chance: 80 } } }), at(start, 8));
     expect(slotOf(week, "2027-03-15", "10-12")!.reason).toMatch(/^80% chance of rain/);
     expect(slotOf(week, "2027-03-15", "12-14")!.reason).toMatch(/^Dry/);
+  });
+});
+
+describe("why there's no best time to show", () => {
+  it("a saved copy that ends before today is too old, not 'missing values'", () => {
+    // a 13-day-old copy covers 20-27 Nov; on 3 Dec none of its days are left
+    const week = buildWeek(makePayload({ start: "2026-11-20" }), at("2026-12-03", 9));
+    expect(week.days).toEqual([]);
+    expect(whyNoBestTime(week)).toBe("too_old");
+  });
+
+  it("days that are there but can't be rated are 'missing values'", () => {
+    expect(whyNoBestTime(buildWeek(makePayload({ start: DAY, base: { chance: null } }), at(DAY, 8)))).toBe("missing_values");
+  });
+
+  it("rated slots that are all Avoid are 'all avoid'", () => {
+    expect(whyNoBestTime(buildWeek(makePayload({ start: DAY, base: { code: 95 } }), at(DAY, 8)))).toBe("all_avoid");
+  });
+
+  it("is null when there is a best time", () => {
+    expect(whyNoBestTime(buildWeek(makePayload({ start: DAY }), at(DAY, 8)))).toBeNull();
   });
 });
 
