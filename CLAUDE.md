@@ -58,7 +58,7 @@ Deploys are done with the Vercel CLI from this folder, not a Git connection: a p
 - `SUPABASE_SECRET_KEY` and `CRON_SECRET` are server only and never get a `NEXT_PUBLIC_` prefix. Don't read or print `.env.local`.
 - A schema change is a new migration file. Don't edit a migration that has been applied.
 - Tests never write fake weather into `weather_cache`: reviewers share that database. Test showings use the agent name `test-run`.
-- Stage files by path. No `git add -A` and no `git add .`. Commit messages are one line with no trailers.
+- Stage files by path. No `git add -A` and no `git add .`. Commit messages are one line.
 - Keep the code plain: few files, no clever types, a comment only where a decision needs explaining.
 - When the AI gets something wrong, add a row to `docs/ai-log.md` at the time.
 - Check the current docs for Next.js, Supabase, zod and Open-Meteo before relying on memory.
